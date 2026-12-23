@@ -1,0 +1,19 @@
+[package]
+name = "replace-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+
+[[bin]]
+name = "sv"
+path = "src/main.rs"
+
+[dependencies]
+anstream = "1.0.1"
+anstyle = "1.0.15"
+clap = { version = "4.6.10", features = ["derive"] }
+replace = { path = "../lib" }
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -1,73 +1,88 @@
-# Replace
+# replace
 
-This project is a Go package and CLI tool to perform smart
-case-preserving search and replace operations on text, inspired by the
-Subvert command from [vim-abolish](https://github.com/tpope/vim-abolish)
-by Tim Pope.
+`sv` replaces text in files, recursively and in place. With `-s` it
+replaces every naming style of a name in its own, like `:Subvert` from
+Tim Pope's [vim-abolish](https://github.com/tpope/vim-abolish).
 
-Smart means given `sv old_string new_string` replaces old_string ->
-new_string (of course), OldString -> NewString, old string ->
-new string, OLDSTRING -> NEWSTRING, etc.
-
-perhaps some of you find this helpful too. Let me know.
-
-## Installation
-
-To install the package, use `go get`:
-
-```shell
-go get github.com/slaxor/replace
+```console
+$ sv -s -n FooBar BarFoo
+./main.go
+3- const env = "FOO_BAR=1 foo-bar --foo-bar=2"
+3+ const env = "BAR_FOO=1 bar-foo --bar-foo=2"
+4- type FooBar struct{ fooBar int }
+4+ type BarFoo struct{ barFoo int }
+dry run: 5 replacements in 1 file
 ```
 
-If you don't care for the package. You can just install the command.
-To install the CLI tool, clone the repository and build the binary:
+## Install
 
-```shell
-go install github.com/slaxor/replace/cmd/sv@master
+```sh
+nix profile install github:slaxor/replace   # with man page
+cargo install --git https://github.com/slaxor/replace replace-cli
 ```
-
-Or even go to the realease page and fetch the binary of your choice
 
 ## Usage
 
-### As a Package
+`sv [OPTIONS] OLD NEW [PATHS]...`, where PATHS defaults to the current
+directory and `-` filters standard input, as in `:%!sv -s foo bar -`.
 
-Here's a basic example of using the package in your own Go code:
+| Option                    | Effect                                          |
+| ------------------------- | ----------------------------------------------- |
+| `-s`, `--subvert`         | every naming style, each replaced in its own    |
+| `-i`, `--ignore-case`     | ignore case                                     |
+| `-S`, `--smart-case`      | ignore case unless OLD contains a capital       |
+| `-m`, `--rename`          | names of files and directories too              |
+| `-c`, `--confirm`         | ask before each change                          |
+| `-n`, `--dry-run`         | show the changes without making them            |
+| `-g`, `--gitignore`       | leave out what git ignores                      |
+| `-x`, `--exclude PATTERN` | leave out files, in `.gitignore` syntax         |
+| `-X`, `--exclude-from FILE` | read such patterns from a file                |
+| `-e`, `--except TEXT`     | leave this text alone, exactly as given         |
 
-```go
-import "github.com/slaxor/replace"
+`-x`, `-X` and `-e` can be given several times. `sv --help` has examples.
 
-func main() {
-    input := "Hello, old world!"
-    old := "old_world"
-    new := "new_world"
-    output := replace.Subvert(input, old, new)
-    // output is now "Hello, new world!"
-}
-```
+### Naming styles
 
-### As a CLI Tool
+`-s` knows words joined by `_`, `-`, a space or nothing, in `lower`,
+`UPPER`, `Title`, `camel` and `Sentence` case. OLD as typed always
+becomes NEW as typed.
 
-Here's a basic example of using the CLI tool:
+A single word does not show its style, so `sv` looks at what is around
+it. With `sv -s foo bar_baz`:
 
-`sv -r old_world new_world /path/to/directory`
+| Before       | After            |
+| ------------ | ---------------- |
+| `foo`        | `bar_baz`        |
+| `foo-client` | `bar-baz-client` |
+| `fooClient`  | `barBazClient`   |
+| `Foo`        | `BarBaz`         |
+| `FOO`        | `BAR_BAZ`        |
 
-This will recursively search for occurrences of "old_world" (in various casing styles) in all text files in the specified directory, and replace them with "new_world" (preserving the original casing style).
-By default, certain directories (like .git) are excluded from the search. Use the -a flag to include all directories.
+Matches inside longer words count: `cat` is found in `concatenate`,
+unless you pass `-e concatenate`.
 
-## Todo
+### What it leaves alone
 
-1. [ ] option to rename files in a recursive replacement
-2. [ ] make exclusions user accessable
-3. [ ] recursive pattern matching on file exclusions
+- `.git`, `.hg`, `.svn`, `.bzr`, `.jj`
+- the content of binary files, which are those with a NUL byte
+- read-only files, which are reported
+- existing files that a rename would overwrite, which are reported
+- the targets of symbolic links: links are neither followed nor
+  adjusted when `-m` renames what they point to
 
-## Contribute
+Other hidden files are included.
 
-You know the drill I guess
+The exit status is 0 if everything went well, even without a match, 1
+if some file failed and 2 for wrong arguments.
 
--   Fork
--   Branch
--   Make Pull Request
--   I will review
--   I will merge or tell you why not
--   Done
+## Library
+
+`lib/` is the crate `replace`; `just doc` opens its documentation.
+
+## Development
+
+`nix develop`, then `just test` and `just lint`.
+
+## License
+
+GPLv3, see [LICENSE](./LICENSE).

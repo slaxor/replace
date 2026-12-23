@@ -1,0 +1,142 @@
+//! The command line.
+
+use std::path::{Path, PathBuf};
+
+use clap::{ArgGroup, Parser};
+use replace::Matching;
+use replace::walk::Filter;
+
+const EXAMPLES: &str = "\
+Examples:
+  sv -n colour color                 show what would change below .
+  sv -s FooBar BarFoo src docs       foo-bar to bar-foo, FOO_BAR to BAR_FOO, ...
+  sv -smg foo_bar bar_foo            rename files too, honor .gitignore
+  sv -sc -e 'Foo Bar' FooBar BarFoo  ask each time, leave \"Foo Bar\" alone
+  sv -x '*.lock' -x vendor/ foo bar  leave out files and directories
+  sv -s foo bar - < in > out         filter standard input
+  sv -- --old --new                  text starting with a dash";
+
+/// Replace text in files, recursively and in place.
+///
+/// Binary files, .git and the like are left out. Links are not followed.
+#[derive(Debug, Parser)]
+#[command(name = "sv", version, after_help = EXAMPLES)]
+#[command(group = ArgGroup::new("matching"))]
+pub struct Args {
+    /// Text to replace, not a regular expression
+    pub old: String,
+
+    /// Replacement
+    pub new: String,
+
+    /// Files and directories to work on, or - to filter standard input
+    #[arg(default_value = ".")]
+    pub paths: Vec<PathBuf>,
+
+    /// Replace every naming style of OLD (foo-bar, FOO_BAR, ...) in its own
+    #[arg(short, long, group = "matching")]
+    pub subvert: bool,
+
+    /// Ignore case
+    #[arg(short, long, group = "matching")]
+    pub ignore_case: bool,
+
+    /// Ignore case unless OLD contains a capital
+    #[arg(short = 'S', long, group = "matching")]
+    pub smart_case: bool,
+
+    /// Replace in the names of files and directories too
+    #[arg(short = 'm', long)]
+    pub rename: bool,
+
+    /// Ask before each change
+    #[arg(short, long)]
+    pub confirm: bool,
+
+    /// Show the changes without making them
+    #[arg(short = 'n', long, conflicts_with = "confirm")]
+    pub dry_run: bool,
+
+    /// Leave out what git ignores
+    #[arg(short, long)]
+    pub gitignore: bool,
+
+    /// Leave out files and directories, in .gitignore syntax
+    #[arg(short = 'x', long, value_name = "PATTERN")]
+    pub exclude: Vec<String>,
+
+    /// Read such patterns from a file
+    #[arg(short = 'X', long, value_name = "FILE")]
+    pub exclude_from: Vec<PathBuf>,
+
+    /// Leave this text alone, as in -e concatenate for replacing cat
+    #[arg(short, long, value_name = "TEXT", allow_hyphen_values = true)]
+    pub except: Vec<String>,
+}
+
+impl Args {
+    pub fn matching(&self) -> Matching {
+        match self {
+            Args { subvert: true, .. } => Matching::Subvert,
+            Args {
+                ignore_case: true, ..
+            } => Matching::IgnoreCase,
+            Args {
+                smart_case: true, ..
+            } => Matching::SmartCase,
+            _ => Matching::Exact,
+        }
+    }
+
+    pub fn filter(&self) -> Filter {
+        Filter {
+            gitignore: self.gitignore,
+            exclude: self.exclude.clone(),
+            exclude_from: self.exclude_from.clone(),
+        }
+    }
+
+    pub fn reads_stdin(&self) -> bool {
+        self.paths.iter().any(|path| path == Path::new("-"))
+    }
+
+    /// What clap cannot check on its own.
+    pub fn problem(&self) -> Option<&'static str> {
+        if self.old.is_empty() {
+            return Some("OLD is empty");
+        }
+        let needs_files = self.confirm || self.rename || self.dry_run || self.paths.len() > 1;
+        (self.reads_stdin() && needs_files)
+            .then_some("- goes with neither other paths nor --confirm, --dry-run or --rename")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    #[test]
+    fn definition_is_consistent() {
+        Args::command().debug_assert();
+    }
+
+    #[test]
+    fn flags_that_contradict_are_refused() {
+        let cases: [(&[&str], bool); 8] = [
+            (&["-smg", "a", "b"], true),
+            (&["-e", "--a", "a", "b"], true),
+            (&["a", "b", "-"], true),
+            (&["-s", "-i", "a", "b"], false),
+            (&["-n", "-c", "a", "b"], false),
+            (&["-c", "a", "b", "-"], false),
+            (&["a", "b", "-", "file"], false),
+            (&["", "b"], false),
+        ];
+        for (args, want) in cases {
+            let parsed = Args::try_parse_from([&["sv"], args].concat());
+            let ok = parsed.is_ok_and(|args| args.problem().is_none());
+            assert_eq!(ok, want, "{args:?}");
+        }
+    }
+}

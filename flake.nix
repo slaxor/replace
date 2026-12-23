@@ -1,40 +1,65 @@
-# nix flake check && nix build .#default
 {
-  description = "Smart text replacer (optionally inplace and through a whole dir tree)";
+  description = "Search and replace that keeps naming styles";
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
-
   outputs =
-    { self, nixpkgs }:
+    { nixpkgs, rust-overlay, ... }:
     let
-      allSystems = [
+      systems = [
         "x86_64-linux"
         "aarch64-linux"
         "x86_64-darwin"
         "aarch64-darwin"
       ];
-
       forAllSystems =
         f:
-        nixpkgs.lib.genAttrs allSystems (
+        nixpkgs.lib.genAttrs systems (
           system:
-          f {
-            pkgs = import nixpkgs { inherit system; };
-          }
+          f (
+            import nixpkgs {
+              inherit system;
+              overlays = [ rust-overlay.overlays.default ];
+            }
+          )
         );
+      cargoToml = fromTOML (builtins.readFile ./Cargo.toml);
     in
     {
-      packages = forAllSystems (
-        { pkgs }:
-        {
-          default = pkgs.buildGoModule {
-            name = "sv";
-            src = self;
-            vendorHash = "sha256-NUCnlwg4XMt5sd+8Eoj2rdn9qUjvajIjhDuMeF4iIX0=";
-            subPackages = [ "cmd/sv" ];
-          };
-        }
-      );
+      packages = forAllSystems (pkgs: {
+        default = pkgs.rustPlatform.buildRustPackage {
+          pname = "sv";
+          version = cargoToml.workspace.package.version;
+          src = ./.;
+          cargoLock.lockFile = ./Cargo.lock;
+          nativeBuildInputs = [
+            pkgs.help2man
+            pkgs.installShellFiles
+          ];
+          postInstall = ''
+            help2man --no-info --name "replace text in files" --output sv.1 "$out/bin/sv"
+            installManPage sv.1
+          '';
+          meta.mainProgram = "sv";
+        };
+      });
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          packages = [
+            (pkgs.rust-bin.stable.latest.default.override {
+              extensions = [
+                "rust-src"
+                "rust-analyzer"
+              ];
+            })
+            pkgs.just
+            pkgs.cargo-nextest
+          ];
+        };
+      });
     };
 }
