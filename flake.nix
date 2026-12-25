@@ -6,9 +6,19 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Only for its scripts: versions and releases
+    wimp = {
+      url = "github:slaxor/wimp";
+      flake = false;
+    };
   };
   outputs =
-    { nixpkgs, rust-overlay, ... }:
+    {
+      nixpkgs,
+      rust-overlay,
+      wimp,
+      ...
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -47,19 +57,41 @@
           meta.mainProgram = "sv";
         };
       });
-      devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
-          packages = [
+      devShells = forAllSystems (
+        pkgs:
+        let
+          tools = [
             (pkgs.rust-bin.stable.latest.default.override {
               extensions = [
                 "rust-src"
                 "rust-analyzer"
               ];
+              targets = [
+                "x86_64-unknown-linux-musl"
+                "aarch64-unknown-linux-musl"
+              ];
             })
             pkgs.just
             pkgs.cargo-nextest
           ];
-        };
-      });
+          releaseTools = [
+            pkgs.cargo-zigbuild
+            pkgs.help2man
+            pkgs.curl
+            pkgs.jq
+            pkgs.gh
+          ];
+        in
+        {
+          default = pkgs.mkShell {
+            packages = tools;
+            WIMP = "${wimp}";
+          };
+          ci = pkgs.mkShell {
+            packages = tools ++ releaseTools;
+            WIMP = "${wimp}";
+          };
+        }
+      );
     };
 }

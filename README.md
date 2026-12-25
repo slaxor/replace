@@ -21,6 +21,9 @@ nix profile install github:slaxor/replace   # with man page
 cargo install --git https://github.com/slaxor/replace replace-cli
 ```
 
+The [releases](https://github.com/slaxor/replace/releases) have static
+binaries for Linux on x86_64 and aarch64.
+
 ## Usage
 
 `sv [OPTIONS] OLD NEW [PATHS]...`, where PATHS defaults to the current
@@ -81,7 +84,17 @@ if some file failed and 2 for wrong arguments.
 
 ## Development
 
-`nix develop`, then `just test` and `just lint`.
+`nix develop`, then `just ci` checks what CI checks.
+
+`just release 2.1.0` sets the version, tags it and pushes both to
+`origin`. CI on Gitea builds the archives and puts them on the release
+there, and on GitHub's too if these are set under Actions:
+
+- variable `MIRROR`: the repository on GitHub, `slaxor/replace`
+- secret `MIRROR_TOKEN`: a fine-grained GitHub token that may read and
+  write its Contents
+
+The tag goes to GitHub with the release; `master` there is pushed by hand.
 
 ## License
 

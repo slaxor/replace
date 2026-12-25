@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+defaults:
+  run:
+    shell: nix develop .#ci --command bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  test:
+    runs-on: nix
+    steps:
+      - uses: actions/checkout@v4
+      - run: just ci
+
+  # Every push builds the release, so that it is tried before a tag. A
+  # version tag puts it on the Gitea release, and on GitHub's if the
+  # variable MIRROR names a repository there.
+  release:
+    if: github.event_name == 'push'
+    needs: [test]
+    runs-on: nix
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: just dist
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: bash "${WIMP}/scripts/gitea-release.sh" "${GITHUB_REF_NAME}" dist/*
+        env:
+          RELEASE_TOKEN: ${{ github.token }}
+      - if: startsWith(github.ref, 'refs/tags/v') && vars.MIRROR != ''
+        run: bash "${WIMP}/scripts/github-release.sh" "${GITHUB_REF_NAME}" dist/*
+        env:
+          MIRROR: ${{ vars.MIRROR }}
+          MIRROR_TOKEN: ${{ secrets.MIRROR_TOKEN }}
