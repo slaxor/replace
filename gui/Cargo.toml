@@ -13,8 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 wimp = { workspace = true, features = ["winit"] }
-regex = "1.13.2"
 replace = { path = "../lib" }
+replace-review = { path = "../review" }
 
 [dev-dependencies]
+replace-review = { path = "../review", features = ["testing"] }
 tempfile = "3.27.0"

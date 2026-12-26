@@ -98,6 +98,8 @@
               targets = [
                 "x86_64-unknown-linux-musl"
                 "aarch64-unknown-linux-musl"
+                "aarch64-unknown-linux-gnu"
+                "x86_64-pc-windows-gnu"
               ];
             })
             pkgs.just
@@ -107,6 +109,9 @@
           releaseTools = [
             pkgs.cargo-zigbuild
             pkgs.help2man
+            pkgs.nfpm
+            pkgs.nsis
+            pkgs.zip
             pkgs.curl
             pkgs.gh
           ];

@@ -4,26 +4,49 @@ use std::path::Path;
 
 use replace::preview::{Line, changes};
 use replace::{Replacer, files};
-use wimp::palette::{ARMY_GREEN, BLACK, GREY5, RED};
 
 use crate::plan::Item;
 
-const REMOVED: u32 = 0xFFE4E4;
-const ADDED: u32 = 0xE4FFE4;
+/// What a piece of text is, for the front end to colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ink {
+    Plain,
+    /// Line numbers and the like.
+    Faint,
+    /// What gets replaced, or what replaces it.
+    Changed,
+    Problem,
+}
 
-/// A line of coloured text.
+/// Which of the two versions a line belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    Before,
+    After,
+}
+
+impl Side {
+    fn sign(self) -> char {
+        match self {
+            Side::Before => '-',
+            Side::After => '+',
+        }
+    }
+}
+
+/// A line of the preview.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Row {
-    pub pieces: Vec<(String, u32)>,
-    /// The colour behind it, white if None.
-    pub back: Option<u32>,
+    pub pieces: Vec<(String, Ink)>,
+    /// None if it is not from the item itself.
+    pub side: Option<Side>,
 }
 
 impl Row {
-    pub fn plain(text: &str, ink: u32) -> Row {
+    pub fn plain(text: &str, ink: Ink) -> Row {
         Row {
             pieces: vec![(printable(text), ink)],
-            back: None,
+            side: None,
         }
     }
 
@@ -39,12 +62,12 @@ impl Row {
 pub fn rows(replacer: &Replacer, item: &Item) -> Vec<Row> {
     let mut rows = Vec::new();
     if let Some(problem) = &item.problem {
-        rows.push(Row::plain(&format!("Left alone: {problem}"), RED));
+        rows.push(Row::plain(&format!("Left alone: {problem}"), Ink::Problem));
     }
     if let Some(to) = &item.renamed {
-        rows.push(Row::plain("New name:", GREY5));
-        rows.push(marked(" - ", &name(&item.path), RED, REMOVED));
-        rows.push(marked(" + ", &name(to), ARMY_GREEN, ADDED));
+        rows.push(Row::plain("New name:", Ink::Faint));
+        rows.push(marked(Side::Before, &name(&item.path)));
+        rows.push(marked(Side::After, &name(to)));
     }
     if item.replacements > 0 {
         rows.extend(content(replacer, &item.path));
@@ -55,37 +78,42 @@ pub fn rows(replacer: &Replacer, item: &Item) -> Vec<Row> {
 fn content(replacer: &Replacer, path: &Path) -> Vec<Row> {
     let text = match files::read_text(path) {
         Ok(text) => text.unwrap_or_default(),
-        Err(error) => return vec![Row::plain(&error.to_string(), RED)],
+        Err(error) => return vec![Row::plain(&error.to_string(), Ink::Problem)],
     };
     changes(&text, &replacer.edits(&text))
         .iter()
         .flat_map(|change| {
-            let before = numbered(change.number, '-', &change.before, RED, REMOVED);
-            let after = numbered(change.number, '+', &change.after, ARMY_GREEN, ADDED);
+            let before = numbered(change.number, Side::Before, &change.before);
+            let after = numbered(change.number, Side::After, &change.after);
             before.into_iter().chain(after)
         })
         .collect()
 }
 
-fn numbered(first: usize, sign: char, lines: &[Line], ink: u32, back: u32) -> Vec<Row> {
+fn numbered(first: usize, side: Side, lines: &[Line]) -> Vec<Row> {
     let row = |(i, line): (usize, &Line)| {
-        let mut pieces = vec![(format!("{:>5} {sign} ", first + i), GREY5)];
+        let mut pieces = vec![(format!("{:>5} {} ", first + i, side.sign()), Ink::Faint)];
         pieces.extend(line.iter().map(|piece| {
-            let ink = if piece.changed { ink } else { BLACK };
+            let ink = if piece.changed {
+                Ink::Changed
+            } else {
+                Ink::Plain
+            };
             (printable(&piece.text), ink)
         }));
         Row {
             pieces,
-            back: Some(back),
+            side: Some(side),
         }
     };
     lines.iter().enumerate().map(row).collect()
 }
 
-fn marked(sign: &str, text: &str, ink: u32, back: u32) -> Row {
+fn marked(side: Side, text: &str) -> Row {
+    let sign = format!(" {} ", side.sign());
     Row {
-        pieces: vec![(sign.to_owned(), GREY5), (printable(text), ink)],
-        back: Some(back),
+        pieces: vec![(sign, Ink::Faint), (printable(text), Ink::Changed)],
+        side: Some(side),
     }
 }
 
@@ -105,7 +133,9 @@ pub fn printable(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plan::{Job, plan, tests::folder};
+    use crate::form::Choices;
+    use crate::plan::{Job, plan};
+    use crate::testing::folder;
     use replace::walk::Entry;
 
     #[test]
@@ -115,7 +145,10 @@ mod tests {
             folder: dir.path().to_path_buf(),
             old: "foo".into(),
             new: "bar".into(),
-            rename: true,
+            choices: Choices {
+                rename: true,
+                ..Choices::default()
+            },
             ..Job::default()
         };
         let replacer = job.replacer().expect("a pattern");

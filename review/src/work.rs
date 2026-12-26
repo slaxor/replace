@@ -70,7 +70,6 @@ impl Work {
     }
 
     /// All news until the thread ends.
-    #[cfg(test)]
     pub fn all_news(&self) -> Vec<News> {
         self.news.iter().collect()
     }
@@ -130,7 +129,7 @@ fn search(job: &Job, reporter: &Reporter, unwanted: &AtomicBool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plan::tests::folder;
+    use crate::testing::folder;
 
     fn job(folder: &std::path::Path) -> Job {
         Job {

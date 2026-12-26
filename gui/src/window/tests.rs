@@ -4,6 +4,10 @@ use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
 
+use replace_review::State;
+use replace_review::form::Field;
+use replace_review::preview::Row;
+use replace_review::testing::folder;
 use tempfile::TempDir;
 use wimp::app::View;
 use wimp::canvas::{Canvas, Rect};
@@ -11,9 +15,8 @@ use wimp::clipboard::Memory;
 use wimp::input::{Button, Input};
 use wimp::keymap::{Key, Stroke};
 
-use super::{Action, State, Window};
-use crate::layout::{Field, row_height};
-use crate::plan::tests::folder;
+use super::{Action, Window};
+use crate::layout::row_height;
 
 fn window(dir: &TempDir) -> Window {
     let clipboard = Rc::new(RefCell::new(Memory(Some("foo\nnot this".into()))));
@@ -48,38 +51,13 @@ fn fill_in(window: &mut Window, field: Field, text: &str) {
     });
 }
 
-/// Hears everything the thread at work has to tell.
-fn wait(window: &mut Window) {
-    let news = window.work.as_ref().expect("a thread").all_news();
-    news.into_iter().for_each(|news| window.hear(news));
-}
-
 fn names(window: &Window) -> Vec<&str> {
     window.listing.iter().map(|e| e.name.as_str()).collect()
 }
 
 fn preview(window: &Window) -> Vec<String> {
-    let text = |row: &crate::preview::Row| row.pieces.iter().map(|(t, _)| t.as_str()).collect();
-    window.preview.iter().map(text).collect()
-}
-
-#[test]
-fn commas_separate_texts() {
-    let cases: [(&str, &[&str]); 10] = [
-        ("", &[]),
-        ("Foo Bar", &["Foo Bar"]),
-        ("Foo Bar, foobar,, ", &["Foo Bar", "foobar"]),
-        (r"f(a\, b), c", &["f(a, b)", "c"]),
-        ("fn foo() {, bar", &["fn foo() {", "bar"]),
-        (r"C:\foo, \n", &[r"C:\foo", r"\n"]),
-        (r"C:\foo\\, bar", &["C:\\foo\\", "bar"]),
-        (r"\\\, a", &[r"\, a"]),
-        (r"\\\\host", &[r"\\host"]),
-        ("a\\", &["a\\"]),
-    ];
-    for (text, want) in cases {
-        assert_eq!(super::texts(text), want, "{text:?}");
-    }
+    let text = |row: &Row| row.pieces.iter().map(|(t, _)| t.as_str()).collect();
+    window.review.preview().iter().map(text).collect()
 }
 
 #[test]
@@ -101,9 +79,9 @@ fn any_file_can_be_left_out() {
         let mut window = window(&dir);
         fill_in(&mut window, Field::Old, "foo");
         fill_in(&mut window, Field::Exclude, text);
-        wait(&mut window);
-        assert_eq!(window.message, None, "{text:?}");
-        let listed = |name: &&str| window.items.iter().any(|i| i.path.ends_with(name));
+        window.review.wait();
+        assert_eq!(window.review.message, None, "{text:?}");
+        let listed = |name: &&str| window.review.items().iter().any(|i| i.path.ends_with(name));
         let mut gone: Vec<&str> = names.into_iter().filter(|name| !listed(name)).collect();
         let mut want = left_out.to_vec();
         gone.sort_unstable();
@@ -139,7 +117,7 @@ fn typing_a_folder() {
         window.handle(Input::Char(c));
     });
     press_key(&mut window, Key::Return);
-    assert!(window.message.is_some(), "no such folder");
+    assert!(window.review.message.is_some(), "no such folder");
     "/nowhere"
         .chars()
         .for_each(|_| press_key(&mut window, Key::Backspace));
@@ -165,10 +143,10 @@ fn from_a_name_to_replaced_files() {
     let places = window.places();
     click(&mut window, places.matchings[1]);
     click(&mut window, places.rename);
-    wait(&mut window);
+    window.review.wait();
 
     assert_eq!(
-        window.status(),
+        window.review.status(),
         "2 replacements in 2 files, 1 new name, 4 looked at"
     );
     click_row(&mut window, 2);
@@ -178,10 +156,10 @@ fn from_a_name_to_replaced_files() {
     click(&mut window, places.replace);
     assert!(window.question.is_some());
     window.handle(Input::Char('r'));
-    wait(&mut window);
+    window.review.wait();
 
     assert_eq!(
-        window.status(),
+        window.review.status(),
         "Done: 2 replacements in 2 files, 1 new name"
     );
     let cases = [
@@ -200,30 +178,16 @@ fn nothing_happens_without_a_yes() {
     let dir = folder(&[("a.txt", "foo")]);
     let mut window = window(&dir);
     fill_in(&mut window, Field::Old, "foo");
-    wait(&mut window);
+    window.review.wait();
     for no in [Key::Escape, Key::Return] {
         press_key(&mut window, Key::Return);
         assert!(window.question.is_some(), "{no:?}");
         press_key(&mut window, no);
         assert!(window.question.is_none(), "{no:?}");
-        assert_eq!(window.state, State::Ready, "{no:?}");
+        assert_eq!(*window.review.state(), State::Ready, "{no:?}");
     }
     let got = fs::read_to_string(dir.path().join("a.txt")).expect("the file");
     assert_eq!(got, "foo");
-}
-
-#[test]
-fn the_selection_survives_a_new_search() {
-    let dir = folder(&[("a.txt", "foo"), ("b.txt", "foo")]);
-    let mut window = window(&dir);
-    fill_in(&mut window, Field::Old, "foo");
-    wait(&mut window);
-    assert_eq!(window.selected, Some(0));
-    click_row(&mut window, 1);
-    fill_in(&mut window, Field::New, "x");
-    wait(&mut window);
-    assert_eq!(window.selected, Some(1));
-    assert_eq!(preview(&window), ["    1 - foo", "    1 + x"]);
 }
 
 #[test]
@@ -243,12 +207,12 @@ fn a_replacement_is_not_interrupted() {
     let dir = folder(&[("a.txt", "foo")]);
     let mut window = window(&dir);
     fill_in(&mut window, Field::Old, "foo");
-    wait(&mut window);
-    window.replace();
+    window.review.wait();
+    window.review.replace();
     assert_eq!(window.handle(Input::CloseRequest), Action::Redraw);
     window.handle(Input::Char('x'));
     assert_eq!(window.text(Field::Old), "foo");
-    wait(&mut window);
+    window.review.wait();
     assert_eq!(window.handle(Input::CloseRequest), Action::Close);
 }
 
@@ -257,7 +221,7 @@ fn draws_at_any_size() {
     let dir = folder(&[("a.txt", "foo"), ("foo", "")]);
     let mut window = window(&dir);
     fill_in(&mut window, Field::Old, "foo");
-    wait(&mut window);
+    window.review.wait();
     for (w, h) in [(120, 120), (400, 200), (900, 600)] {
         window.handle(Input::Resize { w, h });
         let mut pixels = vec![0; (w * h) as usize];
@@ -279,7 +243,7 @@ fn the_full_path_shows_above_the_preview() {
     );
 
     fill_in(&mut window, Field::Old, "foo");
-    wait(&mut window);
+    window.review.wait();
     let heading = window.heading();
     assert_eq!(
         heading.concat(),
@@ -289,20 +253,4 @@ fn the_full_path_shows_above_the_preview() {
     let (above, rows) = window.preview_panes();
     assert_eq!(above.bottom(), rows.y);
     assert!(rows.h > row_height(&window.font));
-}
-
-#[test]
-fn a_new_name_costs_the_path_no_room() {
-    let dir = folder(&[("foo.txt", "")]);
-    let mut window = window(&dir);
-    fill_in(&mut window, Field::Old, "foo");
-    fill_in(&mut window, Field::New, "bar");
-    let places = window.places();
-    click(&mut window, places.rename);
-    wait(&mut window);
-    let item = &window.items[0];
-    let needed = window.font.str_width(" → bar.txt");
-    for (room, want) in [(needed, " → bar.txt"), (needed - 1, " →"), (-5, " →")] {
-        assert_eq!(window.new_name(item, room), want, "{room}");
-    }
 }

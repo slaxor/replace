@@ -5,33 +5,34 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use replace::walk::{Entry, Filter};
-use replace::{Matching, Replacer, apply, files};
+use replace::{Replacer, apply, files};
+
+use crate::form::Choices;
 
 /// Everything the user chose.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Job {
     pub folder: PathBuf,
+    /// Where patterns with a slash start, the folder if None.
+    pub base: Option<PathBuf>,
     pub old: String,
     pub new: String,
-    pub matching: Matching,
-    /// Replace in the names of files and folders too.
-    pub rename: bool,
-    pub gitignore: bool,
+    pub choices: Choices,
     pub exclude: Vec<String>,
     pub except: Vec<String>,
 }
 
 impl Job {
     pub fn replacer(&self) -> Result<Replacer, regex::Error> {
-        Replacer::new(&self.old, &self.new, self.matching, &self.except)
+        Replacer::new(&self.old, &self.new, self.choices.matching, &self.except)
     }
 
     pub fn filter(&self) -> Filter {
         Filter {
-            gitignore: self.gitignore,
+            gitignore: self.choices.gitignore,
             exclude: self.exclude.clone(),
             exclude_from: Vec::new(),
-            base: Some(self.folder.clone()),
+            base: self.base.clone().or_else(|| Some(self.folder.clone())),
         }
     }
 }
@@ -47,7 +48,7 @@ pub struct Item {
     pub renamed: Option<PathBuf>,
     /// Why it will not work.
     pub problem: Option<String>,
-    fingerprint: u64,
+    pub(crate) fingerprint: u64,
 }
 
 impl Item {
@@ -112,10 +113,13 @@ fn examine(job: &Job, replacer: &Replacer, item: &mut Item) -> io::Result<()> {
     if item.replacements > 0 {
         files::ensure_writable(&item.path)?;
     }
-    if job.rename && item.path != job.folder {
+    if job.choices.rename && item.path != job.folder {
         item.renamed = replacer.new_path(&item.path)?;
     }
-    item.renamed.as_deref().map_or(Ok(()), files::ensure_free)
+    match &item.renamed {
+        Some(to) => files::ensure_free(&item.path, to),
+        None => Ok(()),
+    }
 }
 
 /// Does what `items` say, which have to list folders before what is in
@@ -168,30 +172,24 @@ fn fingerprint(content: &[u8]) -> u64 {
 }
 
 #[cfg(test)]
-pub mod tests {
+mod tests {
     use super::*;
+    use crate::testing::folder;
+    use replace::Matching;
     use replace::walk::walk;
     use std::fs;
     use tempfile::TempDir;
-
-    /// A folder with files of the given names and contents.
-    pub fn folder(files: &[(&str, &str)]) -> TempDir {
-        let dir = TempDir::new().expect("a directory");
-        for (name, content) in files {
-            let path = dir.path().join(name);
-            fs::create_dir_all(path.parent().expect("a parent")).expect("mkdir");
-            fs::write(path, content).expect("write");
-        }
-        dir
-    }
 
     fn job(dir: &TempDir) -> Job {
         Job {
             folder: dir.path().to_path_buf(),
             old: "foo".into(),
             new: "bar".into(),
-            matching: Matching::Subvert,
-            rename: true,
+            choices: Choices {
+                matching: Matching::Subvert,
+                rename: true,
+                gitignore: false,
+            },
             ..Job::default()
         }
     }
@@ -258,6 +256,24 @@ pub mod tests {
         for (name, content) in cases {
             let got = fs::read_to_string(dir.path().join(name)).expect("the file");
             assert_eq!(got, content, "{name}");
+        }
+    }
+
+    #[test]
+    fn patterns_start_from_the_base() {
+        let dir = folder(&[("sub/gen/foo", ""), ("sub/sub/gen/foo", "")]);
+        let sub = dir.path().join("sub");
+        let cases = [(None, "gen/foo"), (Some(dir.path().into()), "sub/gen/foo")];
+        for (base, left) in cases {
+            let job = Job {
+                folder: sub.clone(),
+                exclude: vec!["/sub/gen".into()],
+                base,
+                ..job(&dir)
+            };
+            let items = items(&job);
+            assert_eq!(items.len(), 1, "{:?}", job.base);
+            assert_eq!(items[0].path, sub.join(left), "{:?}", job.base);
         }
     }
 

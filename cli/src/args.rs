@@ -14,19 +14,34 @@ Examples:
   sv -sc -e 'Foo Bar' FooBar BarFoo  ask each time, leave \"Foo Bar\" alone
   sv -x '*.lock' -x vendor/ foo bar  leave out files and directories
   sv -s foo bar - < in > out         filter standard input
+  sv -t -s FooBar BarFoo src         look at every change first, full screen
   sv -- --old --new                  text starting with a dash";
+
+const USAGE: &str = "\
+sv [OPTIONS] <OLD> <NEW> [PATHS]...
+       sv --tui [OPTIONS] [OLD] [NEW] [FOLDER]";
 
 /// Replace text in files, recursively and in place.
 ///
 /// Binary files, .git and the like are left out. Links are not followed.
 #[derive(Debug, Parser)]
-#[command(name = "sv", version, after_help = EXAMPLES)]
+#[command(name = "sv", version, after_help = EXAMPLES, override_usage = USAGE)]
 #[command(group = ArgGroup::new("matching"))]
 pub struct Args {
     /// Text to replace, not a regular expression
+    #[arg(
+        required_unless_present = "tui",
+        default_value = "",
+        hide_default_value = true
+    )]
     pub old: String,
 
     /// Replacement
+    #[arg(
+        required_unless_present = "tui",
+        default_value = "",
+        hide_default_value = true
+    )]
     pub new: String,
 
     /// Files and directories to work on, or - to filter standard input
@@ -56,6 +71,10 @@ pub struct Args {
     /// Show the changes without making them
     #[arg(short = 'n', long, conflicts_with = "confirm")]
     pub dry_run: bool,
+
+    /// Fill in and look at everything full screen, then replace
+    #[arg(short, long, conflicts_with_all = ["confirm", "dry_run", "exclude_from"])]
+    pub tui: bool,
 
     /// Leave out what git ignores
     #[arg(short, long)]
@@ -103,6 +122,10 @@ impl Args {
 
     /// What clap cannot check on its own.
     pub fn problem(&self) -> Option<&'static str> {
+        if self.tui {
+            let one_folder = self.paths.len() == 1 && !self.reads_stdin();
+            return (!one_folder).then_some("--tui works on one folder");
+        }
         if self.old.is_empty() {
             return Some("OLD is empty");
         }
@@ -124,7 +147,7 @@ mod tests {
 
     #[test]
     fn flags_that_contradict_are_refused() {
-        let cases: [(&[&str], bool); 8] = [
+        let cases: [(&[&str], bool); 17] = [
             (&["-smg", "a", "b"], true),
             (&["-e", "--a", "a", "b"], true),
             (&["a", "b", "-"], true),
@@ -133,6 +156,15 @@ mod tests {
             (&["-c", "a", "b", "-"], false),
             (&["a", "b", "-", "file"], false),
             (&["", "b"], false),
+            (&["a"], false),
+            (&["-t"], true),
+            (&["-t", "a"], true),
+            (&["-tsmg", "-x", "c", "-e", "d", "a", "b", "."], true),
+            (&["-t", "a", "b", "c", "d"], false),
+            (&["-t", "a", "b", "-"], false),
+            (&["-tn", "a", "b"], false),
+            (&["-tc", "a", "b"], false),
+            (&["-t", "-X", "file", "a", "b"], false),
         ];
         for (args, want) in cases {
             let parsed = Args::try_parse_from([&["sv"], args].concat());

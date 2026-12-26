@@ -2,10 +2,13 @@
 
 use std::fmt::Display;
 use std::io::{self, BufRead, Write};
+use std::iter::Sum;
 use std::path::Path;
 
 use replace::walk::Entry;
 use replace::{Edit, Replacer, apply, files};
+
+use replace_review::plan::Outcome;
 
 use crate::approval::Approval;
 
@@ -16,6 +19,17 @@ pub struct Totals {
     pub files: usize,
     pub renamed: usize,
     pub failures: usize,
+}
+
+impl<'a> Sum<&'a Outcome> for Totals {
+    fn sum<I: Iterator<Item = &'a Outcome>>(outcomes: I) -> Totals {
+        outcomes.fold(Totals::default(), |sum, outcome| Totals {
+            replacements: sum.replacements + outcome.replacements,
+            files: sum.files + outcome.files,
+            renamed: sum.renamed + outcome.renamed,
+            failures: sum.failures + outcome.problems.len(),
+        })
+    }
 }
 
 /// Replaces in files with the changes that `approval` lets through.
@@ -105,7 +119,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
             return Ok(());
         }
         let renamed = match self.approval.is_dry_run() {
-            true => files::ensure_free(&to),
+            true => files::ensure_free(from, &to),
             false => files::rename(from, &to),
         };
         if let Err(error) = renamed {

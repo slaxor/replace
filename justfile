@@ -28,8 +28,9 @@ ci:
     cargo fetch --locked
     cargo fmt --all --check
     just lint test
+    cargo clippy -p replace -p replace-review -p replace-cli --target x86_64-pc-windows-gnu -- -D warnings
 
-# Builds the release archives into dist/, in the ci shell: nix develop .#ci
+# Builds the release for Linux and Windows into dist/, in the ci shell: nix develop .#ci
 dist:
     scripts/dist.sh
 

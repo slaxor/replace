@@ -12,6 +12,7 @@
 
 pub mod files;
 mod name;
+mod platform;
 pub mod preview;
 mod replacer;
 mod variants;

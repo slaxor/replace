@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
-# Builds a release into dist/: a static sv for each Linux target, packed
-# with its man page, and SHA256SUMS. Their version is what `git describe`
-# says, so the checkout needs its history.
+# Builds a release into dist/, in the ci shell of the flake:
+#   - sv-gui with wimp's release.sh, see packaging/release.env: archives
+#     and packages for Linux, an archive and an installer for Windows
+#   - sv as a static binary for Linux, with its man page, and for Windows
+#   - SHA256SUMS
+# Their version is what `git describe` says, so the checkout needs its
+# history.
 #
 #   dist.sh
 set -euo pipefail
 
-readonly targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
+readonly linux_targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
+readonly windows_target=x86_64-pc-windows-gnu
 readonly package=replace-cli
 readonly out=dist
 
@@ -49,27 +54,44 @@ man_page() {
   help2man --no-info --name "replace text in files" "$(binary "$(uname -m)-unknown-linux-musl")"
 }
 
-archive() {
-  local name="$1" target="$2"
+# The files of an archive in a directory of its name.
+stage() {
+  local name="$1"
+  shift
   mkdir "${out}/${name}"
-  cp "$(binary "${target}")" target/sv.1 README.md LICENSE "${out}/${name}/"
-  tar czf "${out}/${name}.tar.gz" -C "${out}" "${name}"
+  cp "$@" README.md LICENSE "${out}/${name}/"
+}
+
+release_linux() {
+  local version="$1" target name
+  for target in "${linux_targets[@]}"; do
+    build "${target}"
+  done
+  man_page > target/sv.1
+  for target in "${linux_targets[@]}"; do
+    name="sv-${version}-${target}"
+    stage "${name}" "$(binary "${target}")" target/sv.1
+    tar czf "${out}/${name}.tar.gz" -C "${out}" "${name}"
+    rm -r "${out:?}/${name}"
+  done
+}
+
+release_windows() {
+  local name="sv-$1-${windows_target}"
+  build "${windows_target}"
+  stage "${name}" "$(binary "${windows_target}").exe"
+  (cd "${out}" && zip -qr "${name}.zip" "${name}")
   rm -r "${out:?}/${name}"
 }
 
 main() {
-  local version target
+  local version
   version="$(version_from_git)"
   check_tag
-  rm -rf "${out}"
-  mkdir "${out}"
-  for target in "${targets[@]}"; do
-    build "${target}"
-  done
-  man_page > target/sv.1
-  for target in "${targets[@]}"; do
-    archive "sv-${version}-${target}" "${target}"
-  done
+  bash "$(just wimp-dir)/scripts/release.sh"
+  release_linux "${version}"
+  release_windows "${version}"
+  rm "${out}/SHA256SUMS"
   (cd "${out}" && sha256sum -- * > SHA256SUMS)
   ls -l "${out}"
 }

@@ -9,8 +9,12 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use replace::Matching;
 use replace::walk::is_version_control;
+use replace_review::form::{self, Choices, Field};
+use replace_review::plan::Job;
+use replace_review::preview::printable;
+use replace_review::text::wrap;
+use replace_review::{Review, State};
 use wimp::about::InfoBox;
 use wimp::app::View;
 use wimp::canvas::{Canvas, Rect};
@@ -20,33 +24,15 @@ use wimp::field::TextField;
 use wimp::font::Font;
 use wimp::furniture::Layout;
 use wimp::input::Input;
-use wimp::palette::RED;
 use wimp::store::{self, Entry};
 
-use crate::layout::{Field, PAD, Places, row_height};
+use crate::layout::{PAD, Places, row_height};
 use crate::pane::Scroll;
-use crate::plan::{Item, Job, Outcome};
-use crate::preview::{self, Row};
-use crate::text::wrap;
-use crate::work::{News, Work};
 
 type Action = wimp::app::Action<Window>;
 
 /// The entry that leads to the parent folder.
 const PARENT: &str = "^";
-
-/// Where the user is on the way from a folder to replaced text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum State {
-    /// Nothing to replace yet: the list shows the folder.
-    Browsing,
-    /// The list fills with what would change.
-    Searching,
-    /// The list shows everything that would change.
-    Ready,
-    Replacing,
-    Done(Outcome),
-}
 
 /// The scroll bars.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,24 +47,15 @@ pub struct Window {
     layout: Layout,
     active: bool,
     clipboard: Rc<RefCell<dyn Clipboard>>,
-    wake: fn(),
 
     folder: PathBuf,
     fields: [TextField; 5],
     focus: Field,
-    matching: Matching,
-    rename: bool,
-    gitignore: bool,
+    choices: Choices,
 
-    state: State,
-    work: Option<Work>,
+    /// What the list shows as long as there is nothing to replace.
     listing: Vec<Entry>,
-    items: Vec<Item>,
-    looked_at: usize,
-    selected: Option<usize>,
-    /// The file selected before the search started anew.
-    wanted: Option<PathBuf>,
-    preview: Vec<Row>,
+    review: Review,
 
     list: Scroll,
     down: Scroll,
@@ -87,7 +64,6 @@ pub struct Window {
     drag: Option<(Bar, i32)>,
     pointer: (i32, i32),
 
-    message: Option<String>,
     question: Option<Dialog<bool>>,
     info: InfoBox,
 }
@@ -100,27 +76,17 @@ impl Window {
             layout: Layout { w: 900, h: 600 },
             active: true,
             clipboard,
-            wake,
             folder: PathBuf::new(),
             fields: Default::default(),
             focus: Field::Old,
-            matching: Matching::Exact,
-            rename: false,
-            gitignore: false,
-            state: State::Browsing,
-            work: None,
+            choices: Choices::default(),
             listing: Vec::new(),
-            items: Vec::new(),
-            looked_at: 0,
-            selected: None,
-            wanted: None,
-            preview: Vec::new(),
+            review: Review::new(wake),
             list: Scroll::default(),
             down: Scroll::default(),
             across: Scroll::default(),
             drag: None,
             pointer: (0, 0),
-            message: None,
             question: None,
             info: InfoBox::default(),
         };
@@ -141,72 +107,47 @@ impl Window {
     }
 
     fn job(&self) -> Job {
-        Job {
-            folder: self.folder.clone(),
-            old: self.text(Field::Old).to_owned(),
-            new: self.text(Field::New).to_owned(),
-            matching: self.matching,
-            rename: self.rename,
-            gitignore: self.gitignore,
-            exclude: patterns(self.text(Field::Exclude)),
-            except: texts(self.text(Field::Except)),
-        }
+        form::job(&self.folder, |field| self.text(field), self.choices)
     }
 
     /// Goes to `folder`, or says why not.
     fn enter(&mut self, folder: &Path) {
-        let listed = folder
-            .canonicalize()
-            .and_then(|folder| Ok((listing(&folder)?, folder)));
+        let listed = form::folder(folder).and_then(|folder| Ok((listing(&folder)?, folder)));
         match listed {
             Ok((listing, folder)) => {
                 self.fields[Field::Folder as usize].set(&folder.to_string_lossy());
                 self.folder = folder;
                 self.listing = listing;
-                self.wanted = None;
                 self.refresh();
             }
-            Err(error) => self.message = Some(format!("{}: {error}", folder.display())),
+            Err(error) => self.review.message = Some(format!("{}: {error}", folder.display())),
         }
     }
 
     /// Starts over with what the user chose: lists the folder, or
     /// searches it if there is something to replace.
     fn refresh(&mut self) {
-        if let Some(item) = self.selected_item() {
-            self.wanted = Some(item.path.clone());
-        }
-        self.items.clear();
-        self.looked_at = 0;
+        self.review.start(self.job());
         self.list = Scroll::default();
-        self.select(None);
-        if self.text(Field::Old).is_empty() {
-            self.state = State::Browsing;
-            self.work = None;
-        } else {
-            self.state = State::Searching;
-            self.work = Some(Work::search(self.job(), self.wake));
-        }
+        self.scroll_back();
     }
 
     /// The number of rows in the list.
     fn rows(&self) -> usize {
-        match self.state {
-            State::Browsing => self.listing.len(),
-            _ => self.items.len(),
+        match self.review.state() {
+            State::Idle => self.listing.len(),
+            _ => self.review.items().len(),
         }
-    }
-
-    fn selected_item(&self) -> Option<&Item> {
-        self.items.get(self.selected?)
     }
 
     /// The path of the row selected.
     fn selected_path(&self) -> Option<PathBuf> {
-        let row = self.selected?;
-        match self.state {
-            State::Browsing => Some(self.folder.join(&self.listing.get(row)?.name)),
-            _ => Some(self.items.get(row)?.path.clone()),
+        match self.review.state() {
+            State::Idle => {
+                let entry = self.listing.get(self.review.selected()?)?;
+                Some(self.folder.join(&entry.name))
+            }
+            _ => Some(self.review.selected_item()?.path.clone()),
         }
     }
 
@@ -216,7 +157,7 @@ impl Window {
         let pane = self.places().preview;
         let width = usize::try_from((pane.w - 2 * PAD) / self.font.width).unwrap_or_default();
         self.selected_path().map_or_else(Vec::new, |path| {
-            wrap(&preview::printable(&path.to_string_lossy()), width)
+            wrap(&printable(&path.to_string_lossy()), width)
         })
     }
 
@@ -236,90 +177,34 @@ impl Window {
 
     /// Selects a row and shows what happens to it.
     fn select(&mut self, row: Option<usize>) {
-        self.selected = row;
+        self.review.select(row);
+        self.scroll_back();
+    }
+
+    /// Scrolls the preview to its start.
+    fn scroll_back(&mut self) {
         self.down = Scroll::default();
         self.across = Scroll::default();
-        self.preview = match (self.selected_item(), self.job().replacer()) {
-            (Some(item), Ok(replacer)) => preview::rows(&replacer, item),
-            _ => Vec::new(),
-        };
-    }
-
-    fn hear(&mut self, news: News) {
-        match news {
-            News::Found { items, looked_at } => {
-                self.items.extend(items);
-                self.looked_at = looked_at;
-                self.select_wanted();
-            }
-            News::Searched => {
-                self.state = State::Ready;
-                if self.selected.is_none() && !self.items.is_empty() {
-                    self.select(Some(0));
-                }
-            }
-            News::Replaced(outcome) => self.finish(outcome),
-            News::Failed(reason) => {
-                self.state = State::Ready;
-                self.message = Some(reason);
-            }
-        }
-    }
-
-    fn select_wanted(&mut self) {
-        if self.selected.is_some() || self.wanted.is_none() {
-            return;
-        }
-        let wanted = self.wanted.as_deref();
-        let row = self
-            .items
-            .iter()
-            .position(|item| Some(item.path.as_path()) == wanted);
-        if row.is_some() {
-            self.select(row);
-        }
-    }
-
-    fn finish(&mut self, outcome: Outcome) {
-        self.items.clear();
-        self.wanted = None;
-        self.select(None);
-        self.preview = outcome
-            .problems
-            .iter()
-            .map(|problem| Row::plain(problem, RED))
-            .collect();
-        self.state = State::Done(outcome);
-        if let Ok(listing) = listing(&self.folder) {
-            self.listing = listing;
-        }
-    }
-
-    /// How many items will be left alone.
-    fn problems(&self) -> usize {
-        self.items.iter().filter(|i| i.problem.is_some()).count()
     }
 
     /// Asks whether to go ahead, if there is anything to do.
     fn ask(&mut self) {
-        let expected = Outcome::expected(&self.items);
-        self.message = match self.state {
-            State::Ready if !expected.is_nothing() => {
-                self.question = Some(question(&expected, self.problems()));
-                return;
-            }
-            State::Browsing => Some("First say what to replace, under Old".into()),
-            State::Searching => Some("Still searching".into()),
-            State::Replacing => Some("Already at it".into()),
-            State::Ready | State::Done(_) => Some("There is nothing to replace".into()),
-        };
+        match self.review.question() {
+            Ok(text) => self.question = Some(question(&text)),
+            Err(reason) => self.review.message = Some(reason.into()),
+        }
     }
 
-    fn replace(&mut self) {
-        let items = std::mem::take(&mut self.items);
-        self.select(None);
-        self.state = State::Replacing;
-        self.work = Some(Work::replace(self.job(), items, self.wake));
+    /// Takes in the news, and the folder's new names after a replacement.
+    fn hear(&mut self) -> bool {
+        let any = self.review.hear();
+        if any
+            && let State::Done(_) = self.review.state()
+            && let Ok(listing) = listing(&self.folder)
+        {
+            self.listing = listing;
+        }
+        any
     }
 }
 
@@ -337,69 +222,15 @@ impl View for Window {
     }
 
     fn report(&mut self, message: String) {
-        self.message = Some(message);
+        self.review.message = Some(message);
     }
 
     fn woken(&mut self) -> Action {
-        let news = self.work.as_ref().map(Work::news).unwrap_or_default();
-        if news.is_empty() {
-            return Action::None;
-        }
-        for news in news {
-            self.hear(news);
-        }
-        Action::Redraw
-    }
-}
-
-/// The patterns in `text`, separated by commas. Those in braces, as in
-/// `*.{js,ts}`, and those after a backslash belong to the pattern, which
-/// understands both itself.
-fn patterns(text: &str) -> Vec<String> {
-    let mut escaped = false;
-    let mut open = 0;
-    let is_separator = |c| {
-        if std::mem::take(&mut escaped) {
-            return false;
-        }
-        match c {
-            '\\' => escaped = true,
-            '{' => open += 1,
-            '}' => open -= 1,
-            _ => {}
-        }
-        c == ',' && open <= 0
-    };
-    text.split(is_separator)
-        .map(str::trim_start)
-        .filter(|pattern| !pattern.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
-/// The texts in `text`, separated by commas. `\,` is a comma in one and
-/// `\\` a backslash; before anything else a backslash is just that.
-fn texts(text: &str) -> Vec<String> {
-    let mut texts = Vec::new();
-    let mut current = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        let escaped = match c {
-            '\\' => chars.next_if(|next| matches!(next, ',' | '\\')),
-            _ => None,
-        };
-        if c == ',' {
-            texts.push(std::mem::take(&mut current));
-        } else {
-            current.push(escaped.unwrap_or(c));
+        match self.hear() {
+            true => Action::Redraw,
+            false => Action::None,
         }
     }
-    texts.push(current);
-    texts
-        .iter()
-        .map(|text| text.trim().to_owned())
-        .filter(|text| !text.is_empty())
-        .collect()
 }
 
 /// What is in `folder`: the way up, folders, then files. Version control
@@ -418,33 +249,10 @@ fn listing(folder: &Path) -> std::io::Result<Vec<Entry>> {
     Ok(entries)
 }
 
-fn question(expected: &Outcome, problems: usize) -> Dialog<bool> {
-    let left = match problems {
-        0 => String::new(),
-        n => format!(" {} left alone.", count(n, "problem")),
-    };
-    let text = format!("{}?{left} There is no undo.", summary(expected));
-    Dialog::new("Replace", &text)
+fn question(text: &str) -> Dialog<bool> {
+    Dialog::new("Replace", text)
         .button("Replace", true)
         .button("Cancel", false)
         .cancel()
         .default()
-}
-
-/// `outcome` in words.
-fn summary(outcome: &Outcome) -> String {
-    let replaced = format!(
-        "{} in {}",
-        count(outcome.replacements, "replacement"),
-        count(outcome.files, "file")
-    );
-    match outcome.renamed {
-        0 => replaced,
-        n => format!("{replaced}, {}", count(n, "new name")),
-    }
-}
-
-fn count(n: usize, noun: &str) -> String {
-    let ending = if n == 1 { "" } else { "s" };
-    format!("{n} {noun}{ending}")
 }

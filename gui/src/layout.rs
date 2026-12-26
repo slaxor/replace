@@ -1,6 +1,6 @@
 //! What the window holds and where it is.
 
-use replace::Matching;
+use replace_review::form::{Field, GITIGNORE, MATCHINGS, RENAME};
 use wimp::button;
 use wimp::canvas::Rect;
 use wimp::font::Font;
@@ -8,63 +8,19 @@ use wimp::furniture::TOOL;
 
 pub const PAD: i32 = 6;
 
-/// The text fields, in the order Tab visits them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Field {
-    Folder,
-    Old,
-    New,
-    Exclude,
-    Except,
-}
-
-impl Field {
-    pub const ALL: [Field; 5] = [
-        Field::Folder,
-        Field::Old,
-        Field::New,
-        Field::Exclude,
-        Field::Except,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Field::Folder => "Folder",
-            Field::Old => "Old",
-            Field::New => "New",
-            Field::Exclude => "Leave out",
-            Field::Except => "Keep",
+/// What a field is for.
+pub fn help(field: Field) -> &'static str {
+    match field {
+        Field::Folder => "Type a folder and press Return, or click through the list",
+        Field::Old => "The text to replace; leave it empty to look around",
+        Field::New => "What to put in its place",
+        Field::Exclude => {
+            "Files and folders not to touch, as in .gitignore: *.lock, vendor/, /docs, a\\,b"
         }
-    }
-
-    pub fn help(self) -> &'static str {
-        match self {
-            Field::Folder => "Type a folder and press Return, or click through the list",
-            Field::Old => "The text to replace; leave it empty to look around",
-            Field::New => "What to put in its place",
-            Field::Exclude => {
-                "Files and folders not to touch, as in .gitignore: *.lock, vendor/, /docs, a\\,b"
-            }
-            Field::Except => "Text that stays as it is: Foo Bar, foobar, f(a\\, b)",
-        }
-    }
-
-    /// The field `by` places further on, around the end.
-    pub fn step(self, by: usize) -> Field {
-        Field::ALL[(self as usize + by) % Field::ALL.len()]
+        Field::Except => "Text that stays as it is: Foo Bar, foobar, f(a\\, b)",
     }
 }
 
-/// The ways to match, with what they are called here.
-pub const MATCHINGS: [(Matching, &str); 4] = [
-    (Matching::Exact, "Exactly"),
-    (Matching::Subvert, "Every naming style"),
-    (Matching::IgnoreCase, "Any case"),
-    (Matching::SmartCase, "Smart case"),
-];
-
-pub const RENAME: &str = "Rename files and folders too";
-pub const GITIGNORE: &str = "Leave out what git ignores";
 pub const REPLACE: &str = "Replace";
 
 /// Where everything is in the work area. In a window too low for it all,
@@ -183,12 +139,5 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn tab_goes_around() {
-        assert_eq!(Field::Folder.step(1), Field::Old);
-        assert_eq!(Field::Except.step(1), Field::Folder);
-        assert_eq!(Field::Folder.step(Field::ALL.len() - 1), Field::Except);
     }
 }

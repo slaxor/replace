@@ -1,13 +1,12 @@
 //! Changing files without losing them halfway.
 
-use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind, Write};
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{MetadataExt, fchown};
-use std::path::{Path, PathBuf};
+use std::path::{Path, PathBuf, is_separator};
 
 use tempfile::NamedTempFile;
+
+use crate::platform;
 
 /// The content of the file at `path`, or None if it is binary, by the
 /// same sign git and grep use.
@@ -33,10 +32,7 @@ pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     let metadata = fs::metadata(&path)?;
     let mut file = NamedTempFile::new_in(path.parent().unwrap_or(Path::new("/")))?;
     file.write_all(content)?;
-    let created = file.as_file().metadata()?;
-    if (created.uid(), created.gid()) != (metadata.uid(), metadata.gid()) {
-        fchown(file.as_file(), Some(metadata.uid()), Some(metadata.gid()))?;
-    }
+    platform::copy_owner(file.as_file(), &metadata)?;
     file.as_file().set_permissions(metadata.permissions())?;
     file.persist(&path)?;
     Ok(())
@@ -44,34 +40,44 @@ pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
 
 /// `path` with `name` as its last component.
 pub fn with_name(path: &Path, name: &[u8]) -> io::Result<PathBuf> {
-    if matches!(name, b"" | b"." | b"..") || name.contains(&b'/') {
-        let name = String::from_utf8_lossy(name);
-        let message = format!("{name:?} is not a file name");
-        return Err(io::Error::new(ErrorKind::InvalidInput, message));
+    let leaves = matches!(name, b"" | b"." | b"..");
+    let separated = name.iter().any(|&byte| is_separator(char::from(byte)));
+    match platform::name(name) {
+        Some(name) if !leaves && !separated => Ok(path.with_file_name(name)),
+        _ => {
+            let name = String::from_utf8_lossy(name);
+            let message = format!("{name:?} is not a file name");
+            Err(io::Error::new(ErrorKind::InvalidInput, message))
+        }
     }
-    Ok(path.with_file_name(OsStr::from_bytes(name)))
 }
 
-/// Fails if there is something at `path`, even a dangling link.
-pub fn ensure_free(path: &Path) -> io::Result<()> {
-    if fs::symlink_metadata(path).is_ok() {
-        let message = format!("{} exists", path.display());
+/// Fails if there is something at `to`, even a dangling link, unless it
+/// is `from` itself in another case.
+pub fn ensure_free(from: &Path, to: &Path) -> io::Result<()> {
+    if fs::symlink_metadata(to).is_ok() && !is_same_name(from, to) {
+        let message = format!("{} exists", to.display());
         return Err(io::Error::new(ErrorKind::AlreadyExists, message));
     }
     Ok(())
 }
 
+fn is_same_name(a: &Path, b: &Path) -> bool {
+    let folded = |path: &Path| path.to_string_lossy().to_lowercase();
+    platform::IGNORES_CASE && folded(a) == folded(b)
+}
+
 /// Renames `from` to `to`, unless `to` exists.
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    ensure_free(to)?;
+    ensure_free(from, to)?;
     fs::rename(from, to)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::fs::Permissions;
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
     use tempfile::TempDir;
 
     fn file(dir: &TempDir, name: &str, mode: u32) -> PathBuf {

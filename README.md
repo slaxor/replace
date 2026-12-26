@@ -22,8 +22,12 @@ nix profile install github:slaxor/replace#gui   # sv-gui, on Linux
 cargo install --git https://github.com/slaxor/replace replace-cli
 ```
 
-The [releases](https://github.com/slaxor/replace/releases) have static
-binaries for Linux on x86_64 and aarch64.
+The [releases](https://github.com/slaxor/replace/releases) have
+
+- `sv` as a static binary for Linux on x86_64 and aarch64, and for
+  Windows; the aarch64 one is for Termux on Android too
+- `sv-gui` for Linux as .deb, .rpm and Arch packages and as archives,
+  and for Windows as an installer and an archive
 
 ## Usage
 
@@ -38,6 +42,7 @@ directory and `-` filters standard input, as in `:%!sv -s foo bar -`.
 | `-m`, `--rename`          | names of files and directories too              |
 | `-c`, `--confirm`         | ask before each change                          |
 | `-n`, `--dry-run`         | show the changes without making them            |
+| `-t`, `--tui`             | look at everything full screen first, see below  |
 | `-g`, `--gitignore`       | leave out what git ignores                      |
 | `-x`, `--exclude PATTERN` | leave out files, in `.gitignore` syntax         |
 | `-X`, `--exclude-from FILE` | read such patterns from a file                |
@@ -79,12 +84,48 @@ unless you pass `-e concatenate`.
 
 Other hidden files are included.
 
+On Windows, patterns for `-x` are written with `/` as well, and names
+that differ only in case are the same file.
+
 The exit status is 0 if everything went well, even without a match, 1
 if some file failed and 2 for wrong arguments.
 
+## Full screen
+
+`sv --tui [OLD] [NEW] [FOLDER]` shows a form with what the command line
+says filled in, every file and folder that would change, and the lines of
+the selected one before and after:
+
+```
+Folder    /home/me/src/project
+Old       ReplaceGui                     New       FancyWindow
+Leave out vendor/                        Keep
+Options   [x] s Every naming style  [ ] i Any case  [ ] S Smart case
+          [x] m Rename files and folders too  [ ] g Leave out what git ignores
+────────────────────────────────────────────────────────────────────────────────
+cmd/replace-gui → fancy-window │/home/me/src/project/cmd/replace-gui/main.go
+cmd/replace-gui/main.go       5│    3 - const env = "REPLACE_GUI=1 replace-gui"
+                               │    3 + const env = "FANCY_WINDOW=1 fancy-window"
+```
+
+| Key                          | Effect                                     |
+| ---------------------------- | ------------------------------------------ |
+| Tab, Shift-Tab               | next and previous field, or the options    |
+| the letter shown, in Options | switches that option of `sv` on or off     |
+| Up, Down                     | select a file                              |
+| Page Up, Page Down           | scroll the preview                         |
+| Shift-Left, Shift-Right      | scroll it sideways                         |
+| Enter                        | replace, after a `y`; goes to a new Folder |
+| Ctrl-R                       | look again                                 |
+| Esc, Ctrl-C                  | quit                                       |
+
+A file that changed since it was shown is left alone and reported. `-X`,
+`-c` and `-n` do not go with `--tui`. Patterns with a slash start from the
+current directory as usual, or from Folder if that is somewhere else.
+
 ## With a window
 
-`sv-gui [folder]` does the same with a preview, natively on Linux:
+`sv-gui [folder]` does the same with a preview, on Linux and Windows:
 
 ![A folder, what to replace, the files it would change and the lines in
 one of them](assets/sv-gui.png)
@@ -109,6 +150,8 @@ It is built on [wimp](https://github.com/slaxor/wimp).
 ## Library
 
 `lib/` is the crate `replace`; `just doc` opens its documentation.
+`review/` is what `sv --tui` and `sv-gui` share: the form, the search in
+the background, the preview.
 
 ## Development
 

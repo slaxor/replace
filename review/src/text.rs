@@ -1,5 +1,7 @@
 //! Fitting paths into the space there is.
 
+use std::path::is_separator;
+
 /// `text` in at most `width` characters. What is too long loses its
 /// middle: of a path the top and the file name stay, of a name too long
 /// itself its start and its end.
@@ -11,7 +13,11 @@ pub fn shorten(text: &str, width: usize) -> String {
     let Some(room) = width.checked_sub(1) else {
         return String::new();
     };
-    let name = chars.iter().rev().take_while(|&&c| c != '/').count();
+    let name = chars
+        .iter()
+        .rev()
+        .take_while(|&&c| !is_separator(c))
+        .count();
     let tail = (name + 1).min(room * 2 / 3);
     let head = room - tail;
     let mut short: String = chars[..head].iter().collect();
@@ -26,7 +32,7 @@ pub fn wrap(path: &str, width: usize) -> Vec<String> {
     let mut rest: Vec<char> = path.chars().collect();
     let mut lines = Vec::new();
     while rest.len() > width.max(1) {
-        let slash = rest[..width.max(1)].iter().rposition(|&c| c == '/');
+        let slash = rest[..width.max(1)].iter().rposition(|&c| is_separator(c));
         let end = slash.filter(|&at| at > 0).map_or(width.max(1), |at| at + 1);
         lines.push(rest.drain(..end).collect());
     }

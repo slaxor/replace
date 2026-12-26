@@ -1,17 +1,23 @@
 //! Drawing the window.
 
+use replace_review::State;
+use replace_review::form::{Field, GITIGNORE, MATCHINGS, RENAME};
+use replace_review::label::Label;
+use replace_review::plan::Item;
+use replace_review::preview::{Ink, Side};
+use replace_review::text::shorten;
 use wimp::button;
 use wimp::canvas::{Canvas, Rect};
 use wimp::furniture::{self, Furniture, draw_tick, slider};
 use wimp::icons;
 use wimp::palette::{ARMY_GREEN, BLACK, DARK_BLUE, GREY1, GREY3, GREY4, GREY5, RED, WHITE};
 
-use super::{Bar, State, Window, count, summary};
-use crate::layout::{Field, GITIGNORE, MATCHINGS, PAD, Places, RENAME, REPLACE, row_height};
-use crate::plan::{Item, Outcome, relative};
-use crate::text::shorten;
+use super::{Bar, Window};
+use crate::layout::{PAD, Places, REPLACE, help, row_height};
 
 const ICON: i32 = 16;
+const REMOVED: u32 = 0xFFE4E4;
+const ADDED: u32 = 0xE4FFE4;
 
 impl Window {
     pub(super) fn paint(&self, canvas: &mut Canvas) {
@@ -50,7 +56,7 @@ impl Window {
             self.fields[field as usize].draw(canvas, r, &self.font, focused);
         }
         for (r, (matching, label)) in places.matchings.iter().zip(MATCHINGS) {
-            let on = self.matching == matching;
+            let on = self.choices.matching == matching;
             self.paint_switch(canvas, *r, label, |canvas, knob| {
                 if on {
                     canvas.fill(knob.inset(4), RED);
@@ -58,8 +64,8 @@ impl Window {
             });
         }
         let ticks = [
-            (places.rename, RENAME, self.rename),
-            (places.gitignore, GITIGNORE, self.gitignore),
+            (places.rename, RENAME, self.choices.rename),
+            (places.gitignore, GITIGNORE, self.choices.gitignore),
         ];
         for (r, label, on) in ticks {
             self.paint_switch(canvas, r, label, |canvas, knob| {
@@ -68,7 +74,7 @@ impl Window {
                 }
             });
         }
-        let ready = self.state == State::Ready && !Outcome::expected(&self.items).is_nothing();
+        let ready = self.review.question().is_ok();
         button::draw(canvas, places.replace, &self.font, REPLACE, ready);
     }
 
@@ -92,13 +98,13 @@ impl Window {
         let pane = places.list;
         canvas.fill(pane, WHITE);
         for (row, r) in self.visible_rows(pane, self.list.offset, self.rows()) {
-            let chosen = self.selected == Some(row);
+            let chosen = self.review.selected() == Some(row);
             if chosen {
                 canvas.fill(r, DARK_BLUE);
             }
-            match self.state {
-                State::Browsing => self.paint_entry(canvas, r, row, chosen),
-                _ => self.paint_item(canvas, r, &self.items[row], chosen),
+            match self.review.state() {
+                State::Idle => self.paint_entry(canvas, r, row, chosen),
+                _ => self.paint_item(canvas, r, &self.review.items()[row], chosen),
             }
         }
         canvas.fill(Rect::new(pane.x, pane.y, pane.w, 1), BLACK);
@@ -121,41 +127,18 @@ impl Window {
         self.paint_text(canvas, after_icon(r), &entry.name, ink);
     }
 
-    /// The path, how often something is replaced in it, and its new name,
-    /// or just an arrow if that would cost the path room.
     fn paint_item(&self, canvas: &mut Canvas, r: Rect, item: &Item, chosen: bool) {
         let ink = |ink: u32| if chosen { WHITE } else { ink };
-        let path = relative(&self.folder, &item.path).display().to_string();
-        self.paint_icon(canvas, r, &path, !item.is_file);
-        let mut text = after_icon(r);
-        if item.replacements > 0 {
-            let count = item.replacements.to_string();
-            let count_w = self.font.str_width(&count);
-            text.w -= count_w + PAD;
-            let (x, y) = (text.right() + PAD, text.y + 1);
-            self.font.draw_str(canvas, x, y, &count, ink(GREY5));
-        }
-        let new = self.new_name(item, text.w - self.font.str_width(&path));
-        let new_w = self.font.str_width(&new);
-        text.w -= new_w;
         let colour = if item.problem.is_some() { RED } else { BLACK };
-        self.paint_text(canvas, text, &path, ink(colour));
-        let x = text.x + self.font.str_width(&path).min(text.w);
-        self.font
-            .draw_str(canvas, x, text.y + 1, &new, ink(ARMY_GREEN));
-    }
-
-    /// An arrow and the new name of `item`, if it gets one; without the
-    /// name if that is wider than `room`.
-    pub(super) fn new_name(&self, item: &Item, room: i32) -> String {
-        let Some(name) = item.renamed.as_deref().and_then(|to| to.file_name()) else {
-            return String::new();
-        };
-        let full = format!(" → {}", name.to_string_lossy());
-        match self.font.str_width(&full) <= room {
-            true => full,
-            false => " →".to_owned(),
-        }
+        let font = &self.font;
+        let text = after_icon(r);
+        let label = Label::new(&self.folder, item, self.chars(text.w));
+        self.paint_icon(canvas, r, &item.path.to_string_lossy(), !item.is_file);
+        let y = text.y + 1;
+        let x = text.x + font.draw_str(canvas, text.x, y, &label.path, ink(colour));
+        font.draw_str(canvas, x, y, &label.new_name, ink(ARMY_GREEN));
+        let x = text.right() - font.str_width(&label.count);
+        font.draw_str(canvas, x, y, &label.count, ink(GREY5));
     }
 
     fn paint_icon(&self, canvas: &mut Canvas, r: Rect, name: &str, dir: bool) {
@@ -176,15 +159,17 @@ impl Window {
                 self.font.draw_str(canvas, heading.x + PAD, y, line, BLACK);
             }
         }
-        for (row, r) in self.visible_rows(pane, self.down.offset, self.preview.len()) {
-            let row = &self.preview[row];
-            canvas.fill(r, row.back.unwrap_or(WHITE));
+        for (row, r) in self.visible_rows(pane, self.down.offset, self.review.preview().len()) {
+            let row = &self.review.preview()[row];
+            canvas.fill(r, back(row.side));
             let mut skip = usize::try_from(self.across.offset).unwrap_or_default();
             let mut x = r.x + PAD;
             for (text, ink) in &row.pieces {
                 let shown: String = text.chars().skip(skip).collect();
                 skip = skip.saturating_sub(text.chars().count());
-                x += self.font.draw_str(canvas, x, r.y + 1, &shown, *ink);
+                x += self
+                    .font
+                    .draw_str(canvas, x, r.y + 1, &shown, colour(*ink, row.side));
             }
         }
         canvas.fill(Rect::new(pane.x, heading.y, pane.w, 1), BLACK);
@@ -198,38 +183,12 @@ impl Window {
             let y = r.y + PAD / 2 + n * self.font.height;
             Rect::new(r.x + PAD, y, r.w - 2 * PAD, self.font.height)
         };
-        let (status, ink) = match &self.message {
+        let (status, ink) = match &self.review.message {
             Some(message) => (message.clone(), RED),
-            None => (self.status(), BLACK),
+            None => (self.review.status(), BLACK),
         };
         self.paint_text(canvas, line(0), &status, ink);
-        self.paint_text(canvas, line(1), self.focus.help(), GREY5);
-    }
-
-    /// How things stand.
-    pub(super) fn status(&self) -> String {
-        let expected = summary(&Outcome::expected(&self.items));
-        let looked_at = self.looked_at;
-        let problems = match self.problems() {
-            0 => String::new(),
-            n => format!(", {}", count(n, "problem")),
-        };
-        match &self.state {
-            State::Browsing => "Pick a folder, then say what to replace".into(),
-            State::Searching => format!("Searching: {expected}{problems}, {looked_at} looked at"),
-            State::Ready if self.items.is_empty() => {
-                format!("Nothing to replace, {looked_at} looked at")
-            }
-            State::Ready => format!("{expected}{problems}, {looked_at} looked at"),
-            State::Replacing => "Replacing".into(),
-            State::Done(outcome) => {
-                let problems = match outcome.problems.len() {
-                    0 => String::new(),
-                    n => format!(", {}", count(n, "problem")),
-                };
-                format!("Done: {}{problems}", summary(outcome))
-            }
-        }
+        self.paint_text(canvas, line(1), help(self.focus), GREY5);
     }
 
     /// The rows of `total` that show in `pane`, with where they are.
@@ -247,12 +206,33 @@ impl Window {
             .map(move |(row, n)| (row, Rect::new(pane.x, pane.y + 1 + n * h, pane.w, h)))
     }
 
+    /// How many characters fit into `w`.
+    fn chars(&self, w: i32) -> usize {
+        usize::try_from(w / self.font.width).unwrap_or_default()
+    }
+
     /// `text` in `r`, without its middle if it is too long.
     fn paint_text(&self, canvas: &mut Canvas, r: Rect, text: &str, ink: u32) {
-        let fits = usize::try_from(r.w / self.font.width).unwrap_or_default();
-        let shown = shorten(text, fits);
+        let shown = shorten(text, self.chars(r.w));
         let y = r.y + (r.h - self.font.height) / 2;
         self.font.draw_str(canvas, r.x, y, &shown, ink);
+    }
+}
+
+fn back(side: Option<Side>) -> u32 {
+    match side {
+        None => WHITE,
+        Some(Side::Before) => REMOVED,
+        Some(Side::After) => ADDED,
+    }
+}
+
+fn colour(ink: Ink, side: Option<Side>) -> u32 {
+    match (ink, side) {
+        (Ink::Plain, _) => BLACK,
+        (Ink::Faint, _) => GREY5,
+        (Ink::Changed, Some(Side::After)) => ARMY_GREEN,
+        (Ink::Changed | Ink::Problem, _) => RED,
     }
 }
 

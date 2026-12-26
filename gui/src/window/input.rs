@@ -2,14 +2,16 @@
 
 use std::path::PathBuf;
 
+use replace_review::State;
+use replace_review::form::{Field, MATCHINGS};
 use wimp::canvas::Rect;
 use wimp::dialog::DialogEvent;
 use wimp::furniture::{Extent, Layout, Part, slider};
 use wimp::input::{Button, Input};
 use wimp::keymap::{Key, Stroke};
 
-use super::{Action, Bar, PARENT, State, Window};
-use crate::layout::{Field, MATCHINGS, row_height, rows_in};
+use super::{Action, Bar, PARENT, Window};
+use crate::layout::{row_height, rows_in};
 use crate::pane::Scroll;
 
 /// Rows or characters per click on an arrow or notch of the wheel.
@@ -50,7 +52,8 @@ impl Window {
             DialogEvent::Chosen(yes) => {
                 self.question = None;
                 if yes {
-                    self.replace();
+                    self.review.replace();
+                    self.scroll_back();
                 }
             }
         }
@@ -59,21 +62,21 @@ impl Window {
 
     /// Closes the window, but not in the middle of a replacement.
     fn close(&mut self) -> Action {
-        if self.state != State::Replacing {
+        if *self.review.state() != State::Replacing {
             return Action::Close;
         }
-        self.message = Some("Still replacing, one moment".into());
+        self.review.message = Some("Still replacing, one moment".into());
         Action::Redraw
     }
 
     /// Changes the choices with `change` and starts over, unless a
     /// replacement is under way.
     fn choose(&mut self, change: impl FnOnce(&mut Window)) {
-        if self.state == State::Replacing {
-            self.message = Some("Still replacing, one moment".into());
+        if *self.review.state() == State::Replacing {
+            self.review.message = Some("Still replacing, one moment".into());
             return;
         }
-        self.message = None;
+        self.review.message = None;
         let before = self.job();
         change(self);
         if self.job() != before {
@@ -88,15 +91,17 @@ impl Window {
 
     fn key(&mut self, stroke: Stroke) {
         match (stroke.key, stroke.ctrl) {
-            (Key::Tab, _) if stroke.shift => self.focus = self.focus.step(Field::ALL.len() - 1),
-            (Key::Tab, _) => self.focus = self.focus.step(1),
+            (Key::Tab, _) if stroke.shift => self.focus = self.focus.previous(),
+            (Key::Tab, _) => self.focus = self.focus.next(),
             (Key::Return, _) => self.accept(),
             (Key::Up, _) => self.step(-1),
             (Key::Down, _) => self.step(1),
             (Key::PageUp, _) => self.page(Bar::Down, -1),
             (Key::PageDown, _) => self.page(Bar::Down, 1),
             (Key::F(1), _) => self.info.open(&wimp::about!("sv-gui")),
-            (Key::Char('r'), true) if self.state != State::Replacing => self.enter_again(),
+            (Key::Char('r'), true) if *self.review.state() != State::Replacing => {
+                self.enter_again()
+            }
             (Key::Char('v'), true) => self.paste(),
             _ => self.edit(|field| {
                 field.key(stroke);
@@ -106,11 +111,11 @@ impl Window {
 
     /// Return: goes to the folder typed or selected, or asks to replace.
     fn accept(&mut self) {
-        self.message = None;
+        self.review.message = None;
         let typed = PathBuf::from(self.text(Field::Folder));
         if self.focus == Field::Folder && typed != self.folder {
             self.go(typed);
-        } else if let (State::Browsing, Some(row)) = (&self.state, self.selected) {
+        } else if let (State::Idle, Some(row)) = (self.review.state(), self.review.selected()) {
             self.open(row);
         } else {
             self.ask();
@@ -118,13 +123,13 @@ impl Window {
     }
 
     fn go(&mut self, folder: PathBuf) {
-        if self.state != State::Replacing {
+        if *self.review.state() != State::Replacing {
             self.enter(&folder);
         }
     }
 
     fn enter_again(&mut self) {
-        self.message = None;
+        self.review.message = None;
         self.enter(&self.folder.clone());
     }
 
@@ -141,7 +146,7 @@ impl Window {
         let Some(last) = self.rows().checked_sub(1) else {
             return;
         };
-        let row = match self.selected {
+        let row = match self.review.selected() {
             Some(row) => row.saturating_add_signed(by).min(last),
             None => 0,
         };
@@ -180,11 +185,11 @@ impl Window {
             self.focus = field;
             self.fields[field as usize].click(x, places.fields[field as usize], &self.font);
         } else if let Some(i) = places.matchings.iter().position(hit) {
-            self.choose(|window| window.matching = MATCHINGS[i].0);
+            self.choose(|window| window.choices.matching = MATCHINGS[i].0);
         } else if hit(&places.rename) {
-            self.choose(|window| window.rename = !window.rename);
+            self.choose(|window| window.choices.rename = !window.choices.rename);
         } else if hit(&places.gitignore) {
-            self.choose(|window| window.gitignore = !window.gitignore);
+            self.choose(|window| window.choices.gitignore = !window.choices.gitignore);
         } else if hit(&places.replace) {
             self.ask();
         } else if hit(&places.list_bar) {
@@ -199,9 +204,9 @@ impl Window {
         if row >= self.rows() {
             return;
         }
-        self.message = None;
-        match self.state {
-            State::Browsing => self.open(row),
+        self.review.message = None;
+        match self.review.state() {
+            State::Idle => self.open(row),
             _ => self.select(Some(row)),
         }
     }
@@ -213,7 +218,8 @@ impl Window {
         };
         if !entry.dir {
             self.select(Some(row));
-            self.message = Some("Say what to replace, under Old, to see what changes".into());
+            self.review.message =
+                Some("Say what to replace, under Old, to see what changes".into());
         } else if entry.name == PARENT {
             let parent = self.folder.parent().map(PathBuf::from);
             parent.into_iter().for_each(|parent| self.enter(&parent));
@@ -233,11 +239,11 @@ impl Window {
             }
             Bar::Down => {
                 let visible = rows_in(self.preview_panes().1, &self.font);
-                let extent = self.down.extent(self.preview.len(), visible);
+                let extent = self.down.extent(self.review.preview().len(), visible);
                 (self.layout.rect(Part::VWell), true, extent)
             }
             Bar::Across => {
-                let widest = self.preview.iter().map(|row| row.width()).max();
+                let widest = self.review.preview().iter().map(|row| row.width()).max();
                 let visible = (places.preview.w / self.font.width).max(1);
                 let extent = self.across.extent(widest.unwrap_or_default(), visible);
                 (self.layout.rect(Part::HWell), false, extent)

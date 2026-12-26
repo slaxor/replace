@@ -4,6 +4,7 @@ mod approval;
 mod args;
 mod preview;
 mod session;
+mod tui;
 
 use std::error::Error;
 use std::io::{self, ErrorKind, Read, Write};
@@ -37,6 +38,9 @@ fn main() -> ExitCode {
 
 /// Does what `args` ask for and returns the number of failures.
 fn run(args: &Args) -> Result<usize, Box<dyn Error>> {
+    if args.tui {
+        return replace_full_screen(args);
+    }
     let replacer = Replacer::new(&args.old, &args.new, args.matching(), &args.except)?;
     if args.reads_stdin() {
         filter_stdin(&replacer)?;
@@ -44,6 +48,16 @@ fn run(args: &Args) -> Result<usize, Box<dyn Error>> {
     }
     let totals = replace_in_files(args, replacer)?;
     eprintln!("{}", summary(&totals, args.dry_run));
+    Ok(totals.failures)
+}
+
+fn replace_full_screen(args: &Args) -> Result<usize, Box<dyn Error>> {
+    let outcomes = tui::run(args)?;
+    for problem in outcomes.iter().flat_map(|outcome| &outcome.problems) {
+        eprintln!("sv: {problem}");
+    }
+    let totals: Totals = outcomes.iter().sum();
+    eprintln!("{}", summary(&totals, false));
     Ok(totals.failures)
 }
 

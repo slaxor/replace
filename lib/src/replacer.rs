@@ -1,8 +1,8 @@
 //! Finding the old text and deciding what replaces it.
 
+use std::ffi::OsStr;
 use std::io;
 use std::ops::Range;
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use regex::bytes::{Regex, RegexBuilder};
@@ -83,7 +83,7 @@ impl Replacer {
     /// Where the file or directory at `path` gets renamed to, if its name
     /// contains the old text.
     pub fn new_path(&self, path: &Path) -> io::Result<Option<PathBuf>> {
-        let Some(name) = path.file_name().map(OsStrExt::as_bytes) else {
+        let Some(name) = path.file_name().map(OsStr::as_encoded_bytes) else {
             return Ok(None);
         };
         let edits = self.edits(name);
