@@ -6,7 +6,7 @@ resolver = "2"
 wimp = { git = "https://github.com/slaxor/wimp" }
 
 [workspace.package]
-version = "2.1.0"
+version = "3.0.0"
 edition = "2024"
 rust-version = "1.90"
 license = "GPL-3.0-only"
