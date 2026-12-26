@@ -185,14 +185,21 @@ the background, the preview.
 `nix develop`, then `just ci` checks what CI checks, `just run` and `just
 gui` start the two programs.
 
-| Recipe                       | What for                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------- |
-| `just torture`               | random texts and trees, 100,000 files, `kill -9`, a full disk, hopeless regexes |
-| `just bench [NAME]`          | how fast it is, and what changed since the last run                             |
-| `just profile [NAME] [SECS]` | flame graphs, in `target/criterion/*/*/profile/`                                |
+| Recipe                       | What for                                              |
+| ---------------------------- | ----------------------------------------------------- |
+| `just torture`               | what is too slow or too mean for `just ci`, see below |
+| `just bench [NAME]`          | how fast it is, and what changed since the last run   |
+| `just profile [NAME] [SECS]` | flame graphs, in `target/criterion/*/*/profile/`      |
 
 NAME is a benchmark such as `find` or `find/regex`. To compare two
 versions, run `just bench` on the first, then on the second.
+
+`just torture` is for now and then; CI does not run it. It tries random
+texts and trees, 100,000 files, `kill -9`, a full disk and hopeless
+regular expressions, and the
+[big list of naughty strings](https://github.com/slaxor/big-list-of-naughty-strings)
+as text, patterns, file names and input in both front ends, except for
+the sections about browsers, databases and other things sv does not have.
 
 `just release 2.1.0` sets the version, tags it and pushes both to
 `origin`. CI on Gitea builds the archives and puts them on the release

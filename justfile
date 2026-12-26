@@ -1,9 +1,16 @@
+naughty_strings := justfile_directory() / 'target/naughty-strings'
+
 test:
     cargo test --workspace
 
-# Also runs the slow tests, and tries many more random texts and trees.
-torture cases='5000':
-    PROPTEST_CASES={{cases}} cargo test --workspace --release -- --include-ignored
+# Everything that is too slow or too mean for just ci. The naughty strings are updated if there is a network.
+torture cases='5000': naughty-strings
+    PROPTEST_CASES={{cases}} NAUGHTY_STRINGS='{{naughty_strings}}/blns.txt' cargo test --workspace --release --no-fail-fast -- --ignored
+
+[private]
+naughty-strings:
+    test -d '{{naughty_strings}}' || git clone --depth 1 https://github.com/slaxor/big-list-of-naughty-strings '{{naughty_strings}}'
+    -git -C '{{naughty_strings}}' pull --ff-only
 
 # Measures the speed and compares it with the run before; name picks some, as in: just bench find/regex
 bench name='':

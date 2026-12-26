@@ -10,7 +10,7 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use replace_review::State;
 use replace_review::form::Field;
-use replace_review::testing::folder;
+use replace_review::testing::{check_naughty_texts, folder};
 
 use super::screen::{Focus, Screen};
 use crate::args::Args;
@@ -248,7 +248,7 @@ fn a_replacement_is_not_interrupted() {
 
 /// However much there is to show, a key has to feel immediate.
 #[test]
-#[ignore = "slow, see just torture"]
+#[ignore = "see just torture"]
 fn huge_results_stay_responsive() {
     let line = "foo ".repeat(250_000);
     let lines = "foo and more\n".repeat(80_000);
@@ -275,4 +275,35 @@ fn huge_results_stay_responsive() {
         println!("{name:15} {time:.1?}");
         assert!(time < Duration::from_secs(1), "{name}: {time:?}");
     }
+}
+
+/// In every field, in a file and as its name.
+#[test]
+#[ignore = "see just torture"]
+fn naughty_strings_can_be_typed_and_shown() {
+    let is_control = |row: &String| row.contains(char::is_control);
+    check_naughty_texts(|naughty| {
+        let dir = folder(&[("file", &format!("{naughty} foo {naughty}"))]);
+        let named = dir.path().join(naughty);
+        if !naughty.contains('/') && !named.exists() && naughty.len() < 256 {
+            fs::write(named, "foo").expect("write");
+        }
+        let mut screen = screen(dir.path(), &["foo", "bar"]);
+        screen.review.wait();
+        for _ in 0..screen.review.items().len() {
+            let rows = drawn(&mut screen, 80, 24);
+            assert!(!rows.iter().any(is_control), "{naughty:?}");
+            press_key(&mut screen, KeyCode::Down);
+        }
+        for field in Field::ALL {
+            screen.focus = Focus::Field(field);
+            screen.handle(&Event::Paste(naughty.to_owned()));
+            let text = screen.fields[field as usize].value();
+            let line = naughty.split('\r').next().unwrap_or_default();
+            assert!(text.contains(line), "{naughty:?} in {field:?}: {text:?}");
+        }
+        screen.review.wait();
+        let rows = drawn(&mut screen, 80, 24);
+        assert!(!rows.iter().any(is_control), "{naughty:?}");
+    });
 }

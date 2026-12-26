@@ -7,7 +7,7 @@ use std::rc::Rc;
 use replace_review::State;
 use replace_review::form::Field;
 use replace_review::preview::Row;
-use replace_review::testing::folder;
+use replace_review::testing::{check_naughty_texts, folder};
 use tempfile::TempDir;
 use wimp::app::View;
 use wimp::canvas::{Canvas, Rect};
@@ -253,4 +253,32 @@ fn the_full_path_shows_above_the_preview() {
     let (above, rows) = window.preview_panes();
     assert_eq!(above.bottom(), rows.y);
     assert!(rows.h > row_height(&window.font));
+}
+
+/// In every field, in a file and as its name.
+#[test]
+#[ignore = "see just torture"]
+fn naughty_strings_can_be_typed_and_shown() {
+    check_naughty_texts(|naughty| {
+        let mut pixels = vec![0; 900 * 600];
+        let dir = folder(&[("file", &format!("{naughty} foo {naughty}"))]);
+        let named = dir.path().join(naughty);
+        if !naughty.contains('/') && !named.exists() && naughty.len() < 256 {
+            fs::write(named, "foo").expect("write");
+        }
+        let mut window = window(&dir);
+        window.draw(&mut Canvas::new(&mut pixels, 900, 600));
+        fill_in(&mut window, Field::Old, "foo");
+        window.review.wait();
+        for _ in 0..window.review.items().len() {
+            window.draw(&mut Canvas::new(&mut pixels, 900, 600));
+            press_key(&mut window, Key::Down);
+        }
+        for field in Field::ALL {
+            fill_in(&mut window, field, naughty);
+            window.draw(&mut Canvas::new(&mut pixels, 900, 600));
+        }
+        window.review.wait();
+        window.draw(&mut Canvas::new(&mut pixels, 900, 600));
+    });
 }

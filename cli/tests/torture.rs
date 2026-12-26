@@ -1,5 +1,5 @@
-//! sv against files, names and interruptions made to break it.
-//! `just torture` tries more random trees and runs the slow tests too.
+//! sv against files, names and interruptions made to break it, only for
+//! `just torture`.
 #![cfg(target_os = "linux")]
 
 use std::collections::BTreeMap;
@@ -73,6 +73,7 @@ proptest! {
     /// The renames and problems a dry run announces are those of the real
     /// run, and no file gets lost or overwritten.
     #[test]
+    #[ignore = "see just torture"]
     fn a_dry_run_tells_the_truth(
         paths in paths(),
         (old, new) in select(&[
@@ -103,6 +104,7 @@ proptest! {
 
     /// Without -m, each file becomes what the filter makes of it.
     #[test]
+    #[ignore = "see just torture"]
     fn files_and_the_filter_agree(
         text in "[aAbB_ \\-\r\né]{0,80}",
         (old, new) in select(&[
@@ -122,6 +124,7 @@ proptest! {
 }
 
 #[test]
+#[ignore = "see just torture"]
 fn odd_names_and_things_that_are_no_files() {
     let dir = TempDir::new().expect("a directory");
     let at = |name: &[u8]| dir.path().join(OsStr::from_bytes(name));
@@ -165,6 +168,7 @@ fn odd_names_and_things_that_are_no_files() {
 
 /// A limit on the size of files is as good as a full disk.
 #[test]
+#[ignore = "see just torture"]
 fn a_full_disk_leaves_the_file_alone() {
     let dir = TempDir::new().expect("a directory");
     let text = "foo\n".repeat(50_000);
@@ -182,6 +186,7 @@ fn a_full_disk_leaves_the_file_alone() {
 }
 
 #[test]
+#[ignore = "see just torture"]
 fn unreadable_files_do_not_stop_the_rest() {
     let dir = TempDir::new().expect("a directory");
     for (name, mode) in [("a", 0o000), ("b", 0o444), ("c", 0o644)] {
@@ -197,7 +202,7 @@ fn unreadable_files_do_not_stop_the_rest() {
 
 /// Killed at any moment, sv leaves each file either old or new.
 #[test]
-#[ignore = "slow, see just torture"]
+#[ignore = "see just torture"]
 fn killed_in_the_middle() {
     const COUNT: usize = 1000;
     let (old, new) = ("foo\n".repeat(200), "longer\n".repeat(200));
@@ -231,7 +236,7 @@ fn killed_in_the_middle() {
 }
 
 #[test]
-#[ignore = "slow, see just torture"]
+#[ignore = "see just torture"]
 fn a_hundred_thousand_files() {
     let dir = TempDir::new().expect("a directory");
     for i in 0..100_000 {
@@ -257,10 +262,10 @@ fn a_hundred_thousand_files() {
 /// Paths longer than the system takes are reported, and what is above
 /// them is done.
 #[test]
-#[ignore = "slow, see just torture"]
+#[ignore = "see just torture"]
 fn folders_deeper_than_a_path_can_be() {
     let dir = TempDir::new().expect("a directory");
-    let deep = "mkdir foo_$i; echo foo > foo_$i/file; cd foo_$i";
+    let deep = "mkdir foo_$i; echo foo > foo_$i/file; cd foo_$i || exit 0";
     let script = format!("i=0; while [ $i -lt 700 ]; do {deep}; i=$((i+1)); done");
     let grown = Command::new("sh")
         .args(["-c", &script])

@@ -1,5 +1,4 @@
-//! Random texts, and texts made to be hard. `just torture` tries many
-//! more of the random ones and runs the slow tests as well.
+//! Random texts, and texts made to be hard, only for `just torture`.
 
 use std::hint::black_box;
 use std::time::{Duration, Instant};
@@ -86,6 +85,7 @@ fn assert_in_order(text: &[u8], edits: &[Edit]) {
 
 proptest! {
     #[test]
+    #[ignore = "see just torture"]
     fn exact_is_what_a_naive_replacement_does(
         old in "[ab_é]{1,3}",
         new in "[abc]{0,4}",
@@ -96,6 +96,7 @@ proptest! {
     }
 
     #[test]
+    #[ignore = "see just torture"]
     fn an_escaped_regex_is_plain_text(
         old in r"[aA.*+?(){}\[\]\\^$|]{1,4}",
         new in r"[a1\\]{0,4}",
@@ -112,6 +113,7 @@ proptest! {
     }
 
     #[test]
+    #[ignore = "see just torture"]
     fn any_bytes_can_be_searched(
         old in select(&REGEXES[..]),
         matching in select(&MATCHINGS[..]),
@@ -124,6 +126,7 @@ proptest! {
     }
 
     #[test]
+    #[ignore = "see just torture"]
     fn the_preview_shows_what_happens(
         old in select(&REGEXES[..]),
         new in select(&["", "x", r"\0\n\0", r"\n"][..]),
@@ -136,6 +139,7 @@ proptest! {
     }
 
     #[test]
+    #[ignore = "see just torture"]
     fn exceptions_survive(
         except in "[ab_]{1,4}",
         text in "[ab_]{0,60}",
@@ -148,6 +152,7 @@ proptest! {
     }
 
     #[test]
+    #[ignore = "see just torture"]
     fn naming_styles_can_be_undone(
         names in proptest::collection::vec(select(&[
             "foo_bar", "foo-bar", "foo bar", "fooBar", "FooBar", "FOO_BAR",
@@ -176,7 +181,7 @@ fn quickest(run: impl Fn()) -> Duration {
 /// not 64 times. Only the ratio counts, so it does not matter how fast
 /// the machine is.
 #[test]
-#[ignore = "slow, see just torture"]
+#[ignore = "see just torture"]
 fn time_grows_with_the_text_only() {
     let lines = "let get_user = GetUser::new(get_user);\n";
     let one_line = "get_user(get_user) ";
@@ -227,7 +232,7 @@ fn time_grows_with_the_text_only() {
 
 /// Patterns that take forever end in an error instead.
 #[test]
-#[ignore = "slow, see just torture"]
+#[ignore = "see just torture"]
 fn hopeless_regexes_give_up() {
     let text = "a".repeat(100_000);
     for old in [r"(a+)+\1b", r"(a|aa)+\1b", r"(a*)*\1z", r"((a+)\2)+z"] {
