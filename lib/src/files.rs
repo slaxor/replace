@@ -26,14 +26,14 @@ pub fn ensure_writable(path: &Path) -> io::Result<()> {
 
 /// Replaces the content of the file at `path`, keeping its owner and
 /// permissions. The new content goes to a temporary file first, so that
-/// a full disk or an interruption leaves the old one intact. If sv gets
-/// killed, that file stays behind as `.sv-` and some letters.
+/// a full disk or an interruption leaves the old one intact. If subvert gets
+/// killed, that file stays behind as `.subvert-` and some letters.
 pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     let path = fs::canonicalize(path)?;
     ensure_writable(&path)?;
     let metadata = fs::metadata(&path)?;
     let folder = path.parent().unwrap_or(Path::new("/"));
-    let mut file = Builder::new().prefix(".sv-").tempfile_in(folder)?;
+    let mut file = Builder::new().prefix(".subvert-").tempfile_in(folder)?;
     file.write_all(content)?;
     platform::copy_owner(file.as_file(), &metadata)?;
     file.as_file().set_permissions(metadata.permissions())?;

@@ -14,11 +14,11 @@ naughty-strings:
 
 # Measures the speed and compares it with the run before; name picks some, as in: just bench find/regex
 bench name='':
-    cargo bench -p replace --bench speed -- '{{name}}'
+    cargo bench -p subvert --bench speed -- '{{name}}'
 
 # Shows where the time goes, as target/criterion/*/*/profile/flamegraph.svg.
 profile name='' seconds='5':
-    cargo bench -p replace --bench speed -- --profile-time {{seconds}} '{{name}}'
+    cargo bench -p subvert --bench speed -- --profile-time {{seconds}} '{{name}}'
 
 build:
     cargo build --workspace --release
@@ -37,17 +37,17 @@ fix:
     cargo fmt --all
 
 run *args:
-    cargo run -p replace-cli -- {{args}}
+    cargo run -p subvert-cli -- {{args}}
 
 gui *args:
-    cargo run -p replace-gui -- {{args}}
+    cargo run -p subvert-gui -- {{args}}
 
 # What CI checks.
 ci:
     cargo fetch --locked
     cargo fmt --all --check
     just lint test
-    cargo clippy -p replace -p replace-review -p replace-cli --target x86_64-pc-windows-gnu -- -D warnings
+    cargo clippy -p subvert -p subvert-review -p subvert-cli --target x86_64-pc-windows-gnu -- -D warnings
 
 # Builds the release for Linux and Windows into dist/, in the ci shell: nix develop .#ci
 dist:

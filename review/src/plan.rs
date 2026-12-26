@@ -4,8 +4,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use replace::walk::{Entry, Filter};
-use replace::{Replacer, apply, files};
+use subvert::walk::{Entry, Filter};
+use subvert::{Replacer, apply, files};
 
 use crate::form::Choices;
 
@@ -179,9 +179,9 @@ fn fingerprint(content: &[u8]) -> u64 {
 mod tests {
     use super::*;
     use crate::testing::folder;
-    use replace::Matching;
-    use replace::walk::walk;
     use std::fs;
+    use subvert::Matching;
+    use subvert::walk::walk;
     use tempfile::TempDir;
 
     fn job(dir: &TempDir) -> Job {

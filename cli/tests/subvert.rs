@@ -1,4 +1,4 @@
-//! Runs sv on a small tree and compares the files it leaves behind.
+//! Runs subvert on a small tree and compares the files it leaves behind.
 
 use std::fs;
 use std::io::Write;
@@ -30,19 +30,19 @@ fn tree(files: Files) -> TempDir {
     dir
 }
 
-fn sv(dir: &TempDir, args: &[&str], input: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sv"))
+fn subvert(dir: &TempDir, args: &[&str], input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_subvert"))
         .args(args)
         .current_dir(dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("sv starts");
+        .expect("subvert starts");
     let mut stdin = child.stdin.take().expect("piped");
-    stdin.write_all(input.as_bytes()).expect("sv reads");
+    stdin.write_all(input.as_bytes()).expect("subvert reads");
     drop(stdin);
-    child.wait_with_output().expect("sv ends")
+    child.wait_with_output().expect("subvert ends")
 }
 
 fn contents(dir: &Path, root: &Path) -> Vec<(String, String)> {
@@ -138,7 +138,7 @@ fn changes_the_files_it_should() {
     ];
     for (args, input, want) in cases {
         let dir = tree(TREE);
-        let output = sv(&dir, args, input);
+        let output = subvert(&dir, args, input);
         assert!(output.status.success(), "{args:?}: {output:?}");
         assert_eq!(contents(dir.path(), dir.path()), want, "{args:?}");
     }
@@ -147,7 +147,7 @@ fn changes_the_files_it_should() {
 #[test]
 fn filters_standard_input() {
     let dir = tree(&[]);
-    let output = sv(&dir, &["-s", "foo_bar", "baz", "-"], "FooBar foo-bar\n");
+    let output = subvert(&dir, &["-s", "foo_bar", "baz", "-"], "FooBar foo-bar\n");
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"Baz baz\n");
 }
@@ -155,7 +155,7 @@ fn filters_standard_input() {
 #[test]
 fn a_dry_run_shows_lines_and_new_names() {
     let dir = tree(&[("foo.txt", "a\nfoo Foo\n")]);
-    let output = sv(&dir, &["-smn", "foo", "bar"], "");
+    let output = subvert(&dir, &["-smn", "foo", "bar"], "");
     let shown = String::from_utf8(output.stdout).expect("UTF-8");
     let want = "./foo.txt\n2- foo Foo\n2+ bar Bar\n./foo.txt -> ./bar.txt\n";
     assert_eq!(shown, want);
@@ -173,7 +173,7 @@ fn failures_do_not_stop_the_rest() {
     ];
     for (args, message) in cases {
         let dir = tree(&[("foo.txt", ""), ("bar.txt", "taken"), ("other.txt", "foo")]);
-        let output = sv(&dir, args, "");
+        let output = subvert(&dir, args, "");
         assert_eq!(output.status.code(), Some(1), "{args:?}");
         let errors = String::from_utf8(output.stderr).expect("UTF-8");
         assert!(errors.contains(message), "{args:?}: {errors}");
@@ -190,7 +190,7 @@ fn failures_do_not_stop_the_rest() {
 fn regexes_change_contents_and_names() {
     let dir = tree(&[("img_01.txt", "root@kea\n")]);
     let args = ["-Em", r"^(\w+)[@_](\w+)", r"\2-\1"];
-    let output = sv(&dir, &args, "");
+    let output = subvert(&dir, &args, "");
     assert!(output.status.success(), "{output:?}");
     let got = fs::read_to_string(dir.path().join("01-img.txt")).expect("the new name");
     assert_eq!(got, "kea-root\n");
@@ -201,7 +201,7 @@ fn text_that_is_not_utf8_stays_as_it_is() {
     let dir = tree(&[]);
     let file = dir.path().join("latin-1.txt");
     fs::write(&file, b"gr\xfc\xdfe foo \xff").expect("write");
-    let output = sv(&dir, &["foo", "bar"], "");
+    let output = subvert(&dir, &["foo", "bar"], "");
     assert!(output.status.success(), "{output:?}");
     assert_eq!(fs::read(&file).expect("read"), b"gr\xfc\xdfe bar \xff");
 }
@@ -210,7 +210,7 @@ fn text_that_is_not_utf8_stays_as_it_is() {
 #[test]
 fn a_preview_cannot_be_forged() {
     let dir = tree(&[("foo", "foo\x1b[2K\rnothing\r\n")]);
-    let output = sv(&dir, &["-n", "foo", "bar"], "");
+    let output = subvert(&dir, &["-n", "foo", "bar"], "");
     let shown = String::from_utf8(output.stdout).expect("UTF-8");
     assert_eq!(shown, "./foo\n1- foo·[2K·nothing\n1+ bar·[2K·nothing\n");
 }

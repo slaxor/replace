@@ -58,7 +58,7 @@
           cargoLock.lockFile = "${src}/Cargo.lock";
           doCheck = false;
         };
-      # What sv-gui loads when it starts
+      # What subvert-gui loads when it starts
       guiLibs =
         pkgs: with pkgs; [
           wayland
@@ -73,30 +73,30 @@
       packages = forAllSystems (
         pkgs:
         {
-          default = build pkgs "replace-cli" {
-            pname = "sv";
+          default = build pkgs "subvert-cli" {
+            pname = "subvert";
             nativeBuildInputs = [
               pkgs.help2man
               pkgs.installShellFiles
             ];
             postInstall = ''
-              help2man --no-info --name "replace text in files" --output sv.1 "$out/bin/sv"
-              installManPage sv.1
+              help2man --no-info --name "replace text in files" --output subvert.1 "$out/bin/subvert"
+              installManPage subvert.1
             '';
-            meta.mainProgram = "sv";
+            meta.mainProgram = "subvert";
           };
         }
         // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          gui = build pkgs "replace-gui" {
-            pname = "sv-gui";
+          gui = build pkgs "subvert-gui" {
+            pname = "subvert-gui";
             postInstall = ''
-              install -Dm644 packaging/sv-gui.desktop -t "$out/share/applications"
-              install -Dm644 packaging/icon.svg "$out/share/icons/hicolor/scalable/apps/sv-gui.svg"
+              install -Dm644 packaging/subvert-gui.desktop -t "$out/share/applications"
+              install -Dm644 packaging/icon.svg "$out/share/icons/hicolor/scalable/apps/subvert-gui.svg"
             '';
             postFixup = ''
-              patchelf --add-rpath ${pkgs.lib.makeLibraryPath (guiLibs pkgs)} "$out/bin/sv-gui"
+              patchelf --add-rpath ${pkgs.lib.makeLibraryPath (guiLibs pkgs)} "$out/bin/subvert-gui"
             '';
-            meta.mainProgram = "sv-gui";
+            meta.mainProgram = "subvert-gui";
           };
         }
       );

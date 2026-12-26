@@ -1,4 +1,4 @@
-//! sv against files, names and interruptions made to break it, only for
+//! subvert against files, names and interruptions made to break it, only for
 //! `just torture`.
 #![cfg(target_os = "linux")]
 
@@ -18,13 +18,13 @@ use proptest::sample::select;
 use tempfile::TempDir;
 
 fn command(folder: &Path, args: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_sv"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_subvert"));
     command.args(args).current_dir(folder).stdin(Stdio::null());
     command
 }
 
-fn sv(folder: &Path, args: &[&str]) -> Output {
-    command(folder, args).output().expect("sv runs")
+fn subvert(folder: &Path, args: &[&str]) -> Output {
+    command(folder, args).output().expect("subvert runs")
 }
 
 fn lines(bytes: &[u8]) -> Vec<String> {
@@ -85,11 +85,11 @@ proptest! {
         grow(dir.path(), &paths);
         let before = files(dir.path());
         let is_rename = |line: &String| line.contains(" -> ");
-        let is_problem = |line: &String| line.starts_with("sv: ");
+        let is_problem = |line: &String| line.starts_with("subvert: ");
 
-        let dry = sv(dir.path(), &[option, "-n", old, new]);
+        let dry = subvert(dir.path(), &[option, "-n", old, new]);
         prop_assert_eq!(&files(dir.path()), &before, "a dry run changes nothing");
-        let real = sv(dir.path(), &[option, old, new]);
+        let real = subvert(dir.path(), &[option, old, new]);
         let after = files(dir.path());
 
         let pick = |out: &[u8], wanted: &dyn Fn(&String) -> bool| -> Vec<String> {
@@ -117,8 +117,8 @@ proptest! {
         fs::write(&file, &text).expect("write");
         let input = fs::File::open(&file).expect("the file");
         let filter = command(dir.path(), &[option, old, new, "-"]).stdin(input).output();
-        sv(dir.path(), &[option, old, new]);
-        let filtered = filter.expect("sv runs").stdout;
+        subvert(dir.path(), &[option, old, new]);
+        let filtered = filter.expect("subvert runs").stdout;
         prop_assert_eq!(fs::read(&file).expect("read"), filtered);
     }
 }
@@ -147,10 +147,10 @@ fn odd_names_and_things_that_are_no_files() {
     let pipe = Command::new("mkfifo").arg(at(b"pipe_foo")).status();
     assert!(pipe.expect("mkfifo runs").success());
 
-    let output = sv(dir.path(), &["-m", "foo", "longer"]);
+    let output = subvert(dir.path(), &["-m", "foo", "longer"]);
 
     let errors = lines(&output.stderr);
-    let problems = errors.iter().filter(|line| line.starts_with("sv: "));
+    let problems = errors.iter().filter(|line| line.starts_with("subvert: "));
     assert_eq!(problems.count(), 1, "only the long name: {errors:?}");
     assert!(
         files(dir.path())
@@ -176,7 +176,7 @@ fn a_full_disk_leaves_the_file_alone() {
     fs::write(dir.path().join("small"), "foo").expect("write");
     let limited = "trap '' XFSZ; ulimit -f 100; exec \"$0\" foo longer";
     let mut shell = Command::new("sh");
-    shell.args(["-c", limited, env!("CARGO_BIN_EXE_sv")]);
+    shell.args(["-c", limited, env!("CARGO_BIN_EXE_subvert")]);
     let output = shell.current_dir(dir.path()).output().expect("sh runs");
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let got = files(dir.path());
@@ -194,13 +194,13 @@ fn unreadable_files_do_not_stop_the_rest() {
         fs::write(&path, "foo").expect("write");
         fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("chmod");
     }
-    let output = sv(dir.path(), &["foo", "bar"]);
+    let output = subvert(dir.path(), &["foo", "bar"]);
     assert_eq!(output.status.code(), Some(1));
     let read = |name| fs::read_to_string(dir.path().join(name)).expect("read");
     assert_eq!((read("b").as_str(), read("c").as_str()), ("foo", "bar"));
 }
 
-/// Killed at any moment, sv leaves each file either old or new.
+/// Killed at any moment, subvert leaves each file either old or new.
 #[test]
 #[ignore = "see just torture"]
 fn killed_in_the_middle() {
@@ -216,7 +216,7 @@ fn killed_in_the_middle() {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .expect("sv starts");
+            .expect("subvert starts");
         thread::sleep(Duration::from_millis(round));
         child.kill().expect("killed");
         child.wait().expect("ended");
@@ -224,7 +224,7 @@ fn killed_in_the_middle() {
         let mut got = files(dir.path());
         got.retain(|path, _| {
             let name = path.file_name().unwrap_or_default();
-            !name.as_bytes().starts_with(b".sv-")
+            !name.as_bytes().starts_with(b".subvert-")
         });
         assert_eq!(got.len(), COUNT, "round {round}");
         let changed = got.values().filter(|text| **text == new.as_bytes()).count();
@@ -247,7 +247,7 @@ fn a_hundred_thousand_files() {
         fs::write(folder.join(format!("foo {i}")), "foo_bar").expect("write");
     }
     let start = Instant::now();
-    let output = sv(dir.path(), &["-sm", "foo", "x"]);
+    let output = subvert(dir.path(), &["-sm", "foo", "x"]);
     println!("100,000 files in {:.1?}", start.elapsed());
     let summary = lines(&output.stderr);
     let want = "100000 replacements in 100000 files, 100200 renamed";
@@ -272,7 +272,7 @@ fn folders_deeper_than_a_path_can_be() {
         .current_dir(dir.path())
         .status();
     assert!(grown.expect("sh runs").success());
-    let output = sv(dir.path(), &["-m", "foo", "x"]);
+    let output = subvert(dir.path(), &["-m", "foo", "x"]);
     assert_eq!(output.status.code(), Some(1));
     assert!(dir.path().join("x_0/x_1/x_2/file").exists());
     assert!(!dir.path().join("foo_0").exists());

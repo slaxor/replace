@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use proptest::prelude::*;
 use proptest::sample::select;
-use replace::{Edit, Matching, Replacer, apply, preview};
+use subvert::{Edit, Matching, Replacer, apply, preview};
 
 const MATCHINGS: [Matching; 4] = [
     Matching::Exact,

@@ -5,11 +5,11 @@ use std::io::{self, BufRead, Write};
 use std::iter::Sum;
 use std::path::Path;
 
-use replace::preview::visible;
-use replace::walk::Entry;
-use replace::{Edit, Replacer, apply, files};
+use subvert::preview::visible;
+use subvert::walk::Entry;
+use subvert::{Edit, Replacer, apply, files};
 
-use replace_review::plan::Outcome;
+use subvert_review::plan::Outcome;
 
 use crate::approval::Approval;
 use crate::preview::shown;
@@ -61,7 +61,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
 
     /// Reports `error` and counts it.
     pub fn fail(&mut self, error: impl Display) {
-        eprintln!("sv: {}", visible(&error.to_string()));
+        eprintln!("subvert: {}", visible(&error.to_string()));
         self.totals.failures += 1;
     }
 

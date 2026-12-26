@@ -3,7 +3,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use replace::Matching;
+use subvert::Matching;
 
 use crate::plan::Job;
 

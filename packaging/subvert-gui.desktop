@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=sv
+Name=subvert
 GenericName=Search and replace
 Comment=Search and replace in a folder, with a preview
-Exec=sv-gui %f
-Icon=sv-gui
+Exec=subvert-gui %f
+Icon=subvert-gui
 Terminal=false
 Categories=Utility;Development;
 MimeType=inode/directory;

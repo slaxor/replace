@@ -11,7 +11,7 @@ edition = "2024"
 rust-version = "1.90"
 license = "GPL-3.0-only"
 authors = ["Sascha Teske"]
-homepage = "https://github.com/slaxor/replace"
+homepage = "https://github.com/slaxor/subvert"
 
 # Names for the functions in the flame graphs
 [profile.bench]

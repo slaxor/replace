@@ -1,4 +1,4 @@
-//! `sv --tui`: the whole job on one screen, looked at before it is done.
+//! `subvert --tui`: the whole job on one screen, looked at before it is done.
 
 mod draw;
 mod screen;
@@ -12,7 +12,7 @@ use std::time::Duration;
 use ratatui::crossterm::event::{self, DisableBracketedPaste, EnableBracketedPaste, Event};
 use ratatui::crossterm::execute;
 use ratatui::{DefaultTerminal, Frame};
-use replace_review::plan::Outcome;
+use subvert_review::plan::Outcome;
 
 use crate::args::Args;
 use screen::Screen;

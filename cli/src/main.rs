@@ -1,4 +1,4 @@
-//! sv: replaces text in files, recursively, in every naming style.
+//! subvert: replaces text in files, recursively, in every naming style.
 
 mod approval;
 mod args;
@@ -11,9 +11,9 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::process::ExitCode;
 
 use clap::{CommandFactory, Parser};
-use replace::preview::visible;
-use replace::walk::walk;
-use replace::{Replacer, apply};
+use subvert::preview::visible;
+use subvert::walk::walk;
+use subvert::{Replacer, apply};
 
 use approval::{Approval, Mode};
 use args::Args;
@@ -31,7 +31,7 @@ fn main() -> ExitCode {
         Ok(_) => ExitCode::FAILURE,
         Err(error) if is_closed_pipe(error.as_ref()) => ExitCode::FAILURE,
         Err(error) => {
-            eprintln!("sv: {error}");
+            eprintln!("subvert: {error}");
             ExitCode::FAILURE
         }
     }
@@ -55,7 +55,7 @@ fn run(args: &Args) -> Result<usize, Box<dyn Error>> {
 fn replace_full_screen(args: &Args) -> Result<usize, Box<dyn Error>> {
     let outcomes = tui::run(args)?;
     for problem in outcomes.iter().flat_map(|outcome| &outcome.problems) {
-        eprintln!("sv: {}", visible(problem));
+        eprintln!("subvert: {}", visible(problem));
     }
     let totals: Totals = outcomes.iter().sum();
     eprintln!("{}", summary(&totals, false));

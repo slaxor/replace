@@ -8,17 +8,17 @@ use clap::Parser;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use replace_review::State;
-use replace_review::form::Field;
-use replace_review::testing::{check_naughty_texts, folder, shows_control_characters};
+use subvert_review::State;
+use subvert_review::form::Field;
+use subvert_review::testing::{check_naughty_texts, folder, shows_control_characters};
 
 use super::screen::{Focus, Screen};
 use crate::args::Args;
 
-/// The screen that `sv --tui` with `options` shows for `folder`.
+/// The screen that `subvert --tui` with `options` shows for `folder`.
 fn screen(folder: &Path, options: &[&str]) -> Screen {
     let folder = folder.to_str().expect("valid unicode");
-    let args = [&["sv", "--tui"], options, &[folder]].concat();
+    let args = [&["subvert", "--tui"], options, &[folder]].concat();
     Screen::new(&Args::parse_from(args)).expect("a screen")
 }
 

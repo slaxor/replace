@@ -2,8 +2,8 @@
 
 use std::path::Path;
 
-use replace::preview::{Line, changes, visible};
-use replace::{Replacer, files};
+use subvert::preview::{Line, changes, visible};
+use subvert::{Replacer, files};
 
 use crate::plan::Item;
 
@@ -150,7 +150,7 @@ mod tests {
     use crate::form::Choices;
     use crate::plan::{Job, plan};
     use crate::testing::folder;
-    use replace::walk::Entry;
+    use subvert::walk::Entry;
 
     #[test]
     fn shows_the_name_and_the_lines() {

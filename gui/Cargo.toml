@@ -1,5 +1,5 @@
 [package]
-name = "replace-gui"
+name = "subvert-gui"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,14 +8,14 @@ authors.workspace = true
 homepage.workspace = true
 
 [[bin]]
-name = "sv-gui"
+name = "subvert-gui"
 path = "src/main.rs"
 
 [dependencies]
 wimp = { workspace = true, features = ["winit"] }
-replace = { path = "../lib" }
-replace-review = { path = "../review" }
+subvert = { path = "../lib" }
+subvert-review = { path = "../review" }
 
 [dev-dependencies]
-replace-review = { path = "../review", features = ["testing"] }
+subvert-review = { path = "../review", features = ["testing"] }
 tempfile = "3.27.0"

@@ -4,10 +4,10 @@ use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
 
-use replace_review::State;
-use replace_review::form::Field;
-use replace_review::preview::Row;
-use replace_review::testing::{check_naughty_texts, folder, shows_control_characters};
+use subvert_review::State;
+use subvert_review::form::Field;
+use subvert_review::preview::Row;
+use subvert_review::testing::{check_naughty_texts, folder, shows_control_characters};
 use tempfile::TempDir;
 use wimp::app::View;
 use wimp::canvas::{Canvas, Rect};

@@ -8,8 +8,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use replace::files;
-use replace::walk::walk;
+use subvert::files;
+use subvert::walk::walk;
 
 use crate::plan::{Item, Job, Outcome, carry_out, plan};
 

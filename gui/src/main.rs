@@ -1,4 +1,4 @@
-//! sv-gui: search and replace in a folder, looking before leaping.
+//! subvert-gui: search and replace in a folder, looking before leaping.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod layout;
@@ -10,13 +10,13 @@ use std::error::Error;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use replace_review::form;
+use subvert_review::form;
 use wimp::crash::{self, Destination};
 use wimp::{frontend, store};
 
 use window::Window;
 
-const APP: &str = "sv-gui";
+const APP: &str = "subvert-gui";
 /// Where crash reports go; without the CI's settings they stay on disk.
 const CRASH_REPORTS: Option<Destination> = wimp::crash_destination!();
 const WINDOW_SIZE: (u32, u32) = (900, 600);

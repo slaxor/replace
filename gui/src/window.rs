@@ -9,12 +9,12 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use replace::walk::is_version_control;
-use replace_review::form::{self, Choices, Field};
-use replace_review::plan::Job;
-use replace_review::preview::printable;
-use replace_review::text::wrap;
-use replace_review::{Review, State};
+use subvert::walk::is_version_control;
+use subvert_review::form::{self, Choices, Field};
+use subvert_review::plan::Job;
+use subvert_review::preview::printable;
+use subvert_review::text::wrap;
+use subvert_review::{Review, State};
 use wimp::about::InfoBox;
 use wimp::app::View;
 use wimp::canvas::{Canvas, Rect};
@@ -218,7 +218,7 @@ impl View for Window {
     }
 
     fn title(&self) -> String {
-        format!("sv: {}", self.folder.display())
+        format!("subvert: {}", self.folder.display())
     }
 
     fn report(&mut self, message: String) {

@@ -10,8 +10,8 @@ use std::hint::black_box;
 use std::path::Path;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
-use replace::walk::{Filter, walk};
-use replace::{Matching, Replacer, apply, files, preview};
+use subvert::walk::{Filter, walk};
+use subvert::{Matching, Replacer, apply, files, preview};
 use tempfile::TempDir;
 
 /// Two of these lines contain a name in some naming style.

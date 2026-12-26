@@ -5,11 +5,11 @@ use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use replace_review::form::{self, Field};
-use replace_review::label::Label;
-use replace_review::plan::Item;
-use replace_review::preview::{Ink, Row, Side, printable};
-use replace_review::text::wrap;
+use subvert_review::form::{self, Field};
+use subvert_review::label::Label;
+use subvert_review::plan::Item;
+use subvert_review::preview::{Ink, Row, Side, printable};
+use subvert_review::text::wrap;
 
 use super::screen::{Focus, GITIGNORE, MATCHINGS, REGEX, RENAME, Screen};
 
@@ -235,7 +235,7 @@ fn line(row: &Row) -> Line<'_> {
     Line::from_iter(spans.map(|(text, ink)| Span::styled(text.as_str(), style(*ink, row.side))))
 }
 
-/// As in the output of `sv --dry-run`.
+/// As in the output of `subvert --dry-run`.
 fn style(ink: Ink, side: Option<Side>) -> Style {
     match (ink, side) {
         (Ink::Plain, _) => Style::new(),

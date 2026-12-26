@@ -1,8 +1,8 @@
 //! Changes as text for the terminal.
 
 use anstyle::{AnsiColor, Style};
-use replace::preview::{Change, Line, visible};
 use std::path::Path;
+use subvert::preview::{Change, Line, visible};
 
 const OLD: Style = AnsiColor::Red.on_default().bold();
 const NEW: Style = AnsiColor::Green.on_default().bold();
@@ -38,7 +38,7 @@ pub fn shown(path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use replace::{Matching, Replacer, preview};
+    use subvert::{Matching, Replacer, preview};
 
     #[test]
     fn numbers_and_signs_the_lines() {

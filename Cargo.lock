@@ -2349,52 +2349,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
-name = "replace"
-version = "2.1.0"
-dependencies = [
- "criterion",
- "fancy-regex",
- "ignore",
- "pprof",
- "proptest",
- "tempfile",
-]
-
-[[package]]
-name = "replace-cli"
-version = "2.1.0"
-dependencies = [
- "anstream",
- "anstyle",
- "clap",
- "proptest",
- "ratatui",
- "replace",
- "replace-review",
- "tempfile",
- "tui-input",
-]
-
-[[package]]
-name = "replace-gui"
-version = "2.1.0"
-dependencies = [
- "replace",
- "replace-review",
- "tempfile",
- "wimp",
-]
-
-[[package]]
-name = "replace-review"
-version = "2.1.0"
-dependencies = [
- "dunce",
- "replace",
- "tempfile",
-]
-
-[[package]]
 name = "rgb"
 version = "0.8.53"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2774,6 +2728,52 @@ name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+
+[[package]]
+name = "subvert"
+version = "2.1.0"
+dependencies = [
+ "criterion",
+ "fancy-regex",
+ "ignore",
+ "pprof",
+ "proptest",
+ "tempfile",
+]
+
+[[package]]
+name = "subvert-cli"
+version = "2.1.0"
+dependencies = [
+ "anstream",
+ "anstyle",
+ "clap",
+ "proptest",
+ "ratatui",
+ "subvert",
+ "subvert-review",
+ "tempfile",
+ "tui-input",
+]
+
+[[package]]
+name = "subvert-gui"
+version = "2.1.0"
+dependencies = [
+ "subvert",
+ "subvert-review",
+ "tempfile",
+ "wimp",
+]
+
+[[package]]
+name = "subvert-review"
+version = "2.1.0"
+dependencies = [
+ "dunce",
+ "subvert",
+ "tempfile",
+]
 
 [[package]]
 name = "symbolic-common"

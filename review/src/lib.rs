@@ -1,4 +1,4 @@
-//! Looking at a replacement before it happens: what sv-gui and `sv --tui`
+//! Looking at a replacement before it happens: what subvert-gui and `subvert --tui`
 //! have in common. They add the drawing, the keys and the mouse.
 
 pub mod form;

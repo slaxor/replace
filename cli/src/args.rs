@@ -4,30 +4,30 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use clap::{ArgGroup, Parser};
-use replace::walk::Filter;
-use replace::{Matching, Replacer};
+use subvert::walk::Filter;
+use subvert::{Matching, Replacer};
 
 const EXAMPLES: &str = "\
 Examples:
-  sv -n colour color                 show what would change below .
-  sv -s FooBar BarFoo src docs       foo-bar to bar-foo, FOO_BAR to BAR_FOO, ...
-  sv -smg foo_bar bar_foo            rename files too, honor .gitignore
-  sv -sc -e 'Foo Bar' FooBar BarFoo  ask each time, leave \"Foo Bar\" alone
-  sv -x '*.lock' -x vendor/ foo bar  leave out files and directories
-  sv -E '(\\w+)@(\\w+)' '\\2: \\1'       swap what the groups matched
-  sv -s foo bar - < in > out         filter standard input
-  sv -t -s FooBar BarFoo src         look at every change first, full screen
-  sv -- --old --new                  text starting with a dash";
+  subvert -n colour color                 show what would change below .
+  subvert -s FooBar BarFoo src docs       foo-bar to bar-foo, FOO_BAR to BAR_FOO, ...
+  subvert -smg foo_bar bar_foo            rename files too, honor .gitignore
+  subvert -sc -e 'Foo Bar' FooBar BarFoo  ask each time, leave \"Foo Bar\" alone
+  subvert -x '*.lock' -x vendor/ foo bar  leave out files and directories
+  subvert -E '(\\w+)@(\\w+)' '\\2: \\1'       swap what the groups matched
+  subvert -s foo bar - < in > out         filter standard input
+  subvert -t -s FooBar BarFoo src         look at every change first, full screen
+  subvert -- --old --new                  text starting with a dash";
 
 const USAGE: &str = "\
-sv [OPTIONS] <OLD> <NEW> [PATHS]...
-       sv --tui [OPTIONS] [OLD] [NEW] [FOLDER]";
+subvert [OPTIONS] <OLD> <NEW> [PATHS]...
+       subvert --tui [OPTIONS] [OLD] [NEW] [FOLDER]";
 
 /// Replace text in files, recursively and in place.
 ///
 /// Binary files, .git and the like are left out. Links are not followed.
 #[derive(Debug, Parser)]
-#[command(name = "sv", version, after_help = EXAMPLES, override_usage = USAGE)]
+#[command(name = "subvert", version, after_help = EXAMPLES, override_usage = USAGE)]
 #[command(group = ArgGroup::new("matching"))]
 pub struct Args {
     /// Text to replace
@@ -181,7 +181,7 @@ mod tests {
             (&["-t", "-X", "file", "a", "b"], false),
         ];
         for (args, want) in cases {
-            let parsed = Args::try_parse_from([&["sv"], args].concat());
+            let parsed = Args::try_parse_from([&["subvert"], args].concat());
             let ok = parsed.is_ok_and(|args| args.problem().is_none());
             assert_eq!(ok, want, "{args:?}");
         }

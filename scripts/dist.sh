@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # Builds a release into dist/, in the ci shell of the flake:
-#   - sv-gui with wimp's release.sh, see packaging/release.env: archives
+#   - subvert-gui with wimp's release.sh, see packaging/release.env: archives
 #     and packages for Linux, an archive and an installer for Windows
-#   - sv as a static binary for Linux, with its man page, and for Windows
+#   - subvert as a static binary for Linux, with its man page, and for Windows
 #   - SHA256SUMS
 # Their version is what `git describe` says, so the checkout needs its
 # history.
@@ -13,7 +13,7 @@ set -euo pipefail
 
 readonly linux_targets=(x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
 readonly windows_target=x86_64-pc-windows-gnu
-readonly package=replace-cli
+readonly package=subvert-cli
 readonly out=dist
 
 die() {
@@ -33,7 +33,7 @@ version_from_cargo() {
   echo "v${id##*[@#]}"
 }
 
-# sv --version has to say the same as a tag on this commit.
+# subvert --version has to say the same as a tag on this commit.
 check_tag() {
   local tag cargo
   cargo="$(version_from_cargo)"
@@ -43,7 +43,7 @@ check_tag() {
 }
 
 binary() {
-  echo "target/$1/release/sv"
+  echo "target/$1/release/subvert"
 }
 
 build() {
@@ -67,17 +67,17 @@ release_linux() {
   for target in "${linux_targets[@]}"; do
     build "${target}"
   done
-  man_page > target/sv.1
+  man_page > target/subvert.1
   for target in "${linux_targets[@]}"; do
-    name="sv-${version}-${target}"
-    stage "${name}" "$(binary "${target}")" target/sv.1
+    name="subvert-${version}-${target}"
+    stage "${name}" "$(binary "${target}")" target/subvert.1
     tar czf "${out}/${name}.tar.gz" -C "${out}" "${name}"
     rm -r "${out:?}/${name}"
   done
 }
 
 release_windows() {
-  local name="sv-$1-${windows_target}"
+  local name="subvert-$1-${windows_target}"
   build "${windows_target}"
   stage "${name}" "$(binary "${windows_target}").exe"
   (cd "${out}" && zip -qr "${name}.zip" "${name}")

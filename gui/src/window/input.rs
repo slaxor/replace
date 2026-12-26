@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use replace_review::State;
-use replace_review::form::{Field, MATCHINGS};
+use subvert_review::State;
+use subvert_review::form::{Field, MATCHINGS};
 use wimp::canvas::Rect;
 use wimp::dialog::DialogEvent;
 use wimp::furniture::{Extent, Layout, Part, slider};
@@ -98,7 +98,7 @@ impl Window {
             (Key::Down, _) => self.step(1),
             (Key::PageUp, _) => self.page(Bar::Down, -1),
             (Key::PageDown, _) => self.page(Bar::Down, 1),
-            (Key::F(1), _) => self.info.open(&wimp::about!("sv-gui")),
+            (Key::F(1), _) => self.info.open(&wimp::about!("subvert-gui")),
             (Key::Char('r'), true) if *self.review.state() != State::Replacing => {
                 self.enter_again()
             }

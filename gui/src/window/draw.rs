@@ -1,11 +1,11 @@
 //! Drawing the window.
 
-use replace_review::State;
-use replace_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, regex_help};
-use replace_review::label::Label;
-use replace_review::plan::Item;
-use replace_review::preview::{Ink, Side};
-use replace_review::text::shorten;
+use subvert_review::State;
+use subvert_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, regex_help};
+use subvert_review::label::Label;
+use subvert_review::plan::Item;
+use subvert_review::preview::{Ink, Side};
+use subvert_review::text::shorten;
 use wimp::button;
 use wimp::canvas::{Canvas, Rect};
 use wimp::furniture::{self, Furniture, draw_tick, slider};

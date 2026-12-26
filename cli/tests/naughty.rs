@@ -1,4 +1,4 @@
-//! sv with the big list of naughty strings, which `just torture` fetches:
+//! subvert with the big list of naughty strings, which `just torture` fetches:
 //! as text, as patterns and as names.
 #![cfg(target_os = "linux")]
 
@@ -9,29 +9,29 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-use replace::{Matching, Replacer, apply, preview};
-use replace_review::form;
-use replace_review::testing::{naughty_strings, naughty_texts};
+use subvert::{Matching, Replacer, apply, preview};
+use subvert_review::form;
+use subvert_review::testing::{naughty_strings, naughty_texts};
 use tempfile::TempDir;
 
-fn sv(folder: &Path, args: &[&str], input: &[u8]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sv"))
+fn subvert(folder: &Path, args: &[&str], input: &[u8]) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_subvert"))
         .args(args)
         .current_dir(folder)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .expect("sv starts");
+        .expect("subvert starts");
     let mut stdin = child.stdin.take().expect("piped");
-    stdin.write_all(input).expect("sv reads");
+    stdin.write_all(input).expect("subvert reads");
     drop(stdin);
-    child.wait_with_output().expect("sv ends")
+    child.wait_with_output().expect("subvert ends")
 }
 
-/// What sv makes of `text` with `args`.
+/// What subvert makes of `text` with `args`.
 fn filtered(args: &[&str], text: &str) -> String {
-    let output = sv(Path::new("."), &[args, &["-"]].concat(), text.as_bytes());
+    let output = subvert(Path::new("."), &[args, &["-"]].concat(), text.as_bytes());
     assert!(output.status.success(), "{args:?}: {output:?}");
     String::from_utf8(output.stdout).expect("UTF-8")
 }
@@ -59,7 +59,7 @@ fn around_what_is_replaced() {
         )
         .expect("write");
     }
-    let output = sv(dir.path(), &["-s", "foo_bar_baz", "new_name"], b"");
+    let output = subvert(dir.path(), &["-s", "foo_bar_baz", "new_name"], b"");
     assert!(output.status.success(), "{output:?}");
     for (i, naughty) in naughty.iter().enumerate() {
         let name = match naughty.contains(&0) {
@@ -129,7 +129,7 @@ fn as_an_exception() {
     }
 }
 
-/// Most are no valid regular expressions, but none may crash or hang sv.
+/// Most are no valid regular expressions, but none may crash or hang subvert.
 #[test]
 #[ignore = "see just torture"]
 fn as_a_regex() {
@@ -157,7 +157,7 @@ fn as_a_pattern_to_exclude() {
     fs::write(dir.path().join("file"), "foo").expect("write");
     for pattern in naughty_texts() {
         let exclude = format!("--exclude={pattern}");
-        let output = sv(dir.path(), &["-n", &exclude, "foo", "bar"], b"");
+        let output = subvert(dir.path(), &["-n", &exclude, "foo", "bar"], b"");
         let code = output.status.code();
         assert!(matches!(code, Some(0 | 1)), "{pattern:?}: {output:?}");
     }
@@ -175,7 +175,7 @@ fn as_a_file_name() {
         fs::create_dir(&folder).expect("mkdir");
         fs::write(folder.join("foo"), "content").expect("write");
 
-        let output = sv(&folder, &["-m", "--", "foo", &name], b"");
+        let output = subvert(&folder, &["-m", "--", "foo", &name], b"");
         let done = output.status.success();
         let now = if done { name.as_str() } else { "foo" };
         let want = BTreeMap::from([(folder.join(now), b"content".to_vec())]);
@@ -186,7 +186,7 @@ fn as_a_file_name() {
             "{name:?}"
         );
         if done {
-            let output = sv(&folder, &["-m", "--", &name, "foo"], b"");
+            let output = subvert(&folder, &["-m", "--", &name, "foo"], b"");
             assert!(output.status.success(), "{name:?}: {output:?}");
             assert!(folder.join("foo").exists(), "{name:?}: {output:?}");
             renamed += 1;

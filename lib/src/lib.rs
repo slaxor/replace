@@ -2,7 +2,7 @@
 //! replaces, after the `:Subvert` command of Tim Pope's vim-abolish.
 //!
 //! ```
-//! use replace::{Matching, Replacer, apply};
+//! use subvert::{Matching, Replacer, apply};
 //!
 //! let replacer = Replacer::new("FooBar", "BarFoo", Matching::Subvert, &[])?;
 //! let text = b"foo-bar FOO_BAR fooBar";
@@ -14,13 +14,17 @@
 //! group matched:
 //!
 //! ```
-//! use replace::{Matching, Replacer, apply};
+//! use subvert::{Matching, Replacer, apply};
 //!
 //! let replacer = Replacer::with_regex(r"(\w+)@(\w+)", r"\2: \1", Matching::Exact, &[])?;
 //! let text = b"root@kea";
 //! assert_eq!(apply(text, &replacer.edits(text)?), b"kea: root");
 //! # Ok::<(), std::io::Error>(())
 //! ```
+//!
+//! For files there are [`walk`] to find them, [`files`] to read, write and
+//! rename them safely, and [`preview`] to show the changes first. The
+//! example `folder.rs` puts them together.
 
 pub mod files;
 mod name;
@@ -33,3 +37,8 @@ mod variants;
 pub mod walk;
 
 pub use replacer::{Edit, Matching, Replacer, apply};
+
+/// Compiles and runs the examples in the README.
+#[cfg(doctest)]
+#[doc = include_str!("../../README.md")]
+struct Readme;

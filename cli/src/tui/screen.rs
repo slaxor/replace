@@ -4,10 +4,10 @@ use std::env;
 use std::path::{Path, PathBuf};
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use replace::Matching;
-use replace_review::form::{self, Choices, Field};
-use replace_review::plan::{Job, Outcome};
-use replace_review::{Review, State};
+use subvert::Matching;
+use subvert_review::form::{self, Choices, Field};
+use subvert_review::plan::{Job, Outcome};
+use subvert_review::{Review, State};
 use tui_input::backend::crossterm::EventHandler;
 use tui_input::{Input, InputRequest};
 
@@ -54,7 +54,7 @@ impl Focus {
 }
 
 pub struct Screen {
-    /// Where sv was started.
+    /// Where subvert was started.
     start: PathBuf,
     pub(super) folder: PathBuf,
     pub(super) fields: [Input; 5],
@@ -237,7 +237,7 @@ impl Screen {
         self.fields[field as usize].value()
     }
 
-    /// Patterns with a slash start where sv was started, as without
+    /// Patterns with a slash start where subvert was started, as without
     /// --tui, unless the folder is somewhere else.
     fn job(&self) -> Job {
         let inside = self.folder.starts_with(&self.start);

@@ -3,7 +3,7 @@
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
-use replace::{Edit, preview};
+use subvert::{Edit, preview};
 
 use crate::preview::{render, shown};
 
@@ -137,7 +137,7 @@ fn parse(answer: &str) -> Option<Answer> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use replace::{Matching, Replacer, apply};
+    use subvert::{Matching, Replacer, apply};
 
     #[test]
     fn answers_select_edits() {
