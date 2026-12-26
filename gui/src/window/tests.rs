@@ -264,3 +264,45 @@ fn draws_at_any_size() {
         window.draw(&mut Canvas::new(&mut pixels, w as u32, h as u32));
     }
 }
+
+#[test]
+fn the_full_path_shows_above_the_preview() {
+    let deep = "one/two/three/four/five/six/seven/eight/nine/ten/eleven/twelve/thirteen/a.txt";
+    let dir = folder(&[(deep, "foo"), ("b.txt", "")]);
+    let mut window = window(&dir);
+    assert!(window.heading().is_empty(), "nothing selected");
+
+    click_row(&mut window, 2);
+    assert_eq!(
+        window.heading().concat(),
+        dir.path().join("b.txt").display().to_string()
+    );
+
+    fill_in(&mut window, Field::Old, "foo");
+    wait(&mut window);
+    let heading = window.heading();
+    assert_eq!(
+        heading.concat(),
+        dir.path().join(deep).display().to_string()
+    );
+    assert!(heading.len() > 1);
+    let (above, rows) = window.preview_panes();
+    assert_eq!(above.bottom(), rows.y);
+    assert!(rows.h > row_height(&window.font));
+}
+
+#[test]
+fn a_new_name_costs_the_path_no_room() {
+    let dir = folder(&[("foo.txt", "")]);
+    let mut window = window(&dir);
+    fill_in(&mut window, Field::Old, "foo");
+    fill_in(&mut window, Field::New, "bar");
+    let places = window.places();
+    click(&mut window, places.rename);
+    wait(&mut window);
+    let item = &window.items[0];
+    let needed = window.font.str_width(" → bar.txt");
+    for (room, want) in [(needed, " → bar.txt"), (needed - 1, " →"), (-5, " →")] {
+        assert_eq!(window.new_name(item, room), want, "{room}");
+    }
+}

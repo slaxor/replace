@@ -232,7 +232,7 @@ impl Window {
                 (places.list_bar, true, extent)
             }
             Bar::Down => {
-                let visible = rows_in(places.preview, &self.font);
+                let visible = rows_in(self.preview_panes().1, &self.font);
                 let extent = self.down.extent(self.preview.len(), visible);
                 (self.layout.rect(Part::VWell), true, extent)
             }

@@ -28,6 +28,20 @@ impl Variant {
         }
     }
 
+    /// Makes `new` the spelling. The surroundings may still choose another
+    /// separator, but only if `new` is in one of their styles: the case of
+    /// `ARGLkark` or `HTTPServer` is there on purpose.
+    fn set_as_typed(&mut self, new: &str) {
+        if self
+            .by_separator
+            .iter()
+            .all(|(_, spelling)| spelling != new)
+        {
+            self.by_separator.clear();
+        }
+        self.default = new.to_owned();
+    }
+
     /// The spelling that fits the text around `range`.
     pub fn at(&self, text: &[u8], range: &Range<usize>) -> &str {
         let surrounding = surrounding_separator(text, range);
@@ -46,7 +60,10 @@ pub fn variants(old: &str, new: &str) -> Variants {
         1 => single_word(&old_name, new),
         _ => many_words(&old_name, &Name::parse(new)),
     };
-    variants.entry(old.to_owned()).or_default().default = new.to_owned();
+    variants
+        .entry(old.to_owned())
+        .or_default()
+        .set_as_typed(new);
     variants
 }
 
@@ -188,7 +205,13 @@ mod tests {
             ("bar_baz", "FOO", "BAR_BAZ"),
             ("bar_baz", "X-FOO-ID", "X-BAR-BAZ-ID"),
             ("BarBaz", "foo", "BarBaz"),
-            ("BarBaz", "foo_client", "bar_baz_client"),
+            ("BarBaz", "foo_client", "BarBaz_client"),
+            ("BarBaz", "Foo_Client", "Bar_Baz_Client"),
+            ("ARGLkark!!!", "replace-foo", "replace-ARGLkark!!!"),
+            ("ARGLkark!!!", "foo_x", "ARGLkark!!!_x"),
+            ("HTTPServer", "my-foo", "my-HTTPServer"),
+            ("HTTPServer", "MY_FOO", "MY_HTTP_SERVER"),
+            ("barBaz", "foo-client", "bar-baz-client"),
             ("bar baz", "the Foo is", "the Bar Baz is"),
             ("bar baz", "getFoo()", "getBarBaz()"),
         ];

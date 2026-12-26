@@ -4,6 +4,7 @@ mod layout;
 mod pane;
 mod plan;
 mod preview;
+mod text;
 mod window;
 mod work;
 

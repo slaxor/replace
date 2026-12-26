@@ -9,6 +9,7 @@ use wimp::palette::{ARMY_GREEN, BLACK, DARK_BLUE, GREY1, GREY3, GREY4, GREY5, RE
 use super::{Bar, State, Window, count, summary};
 use crate::layout::{Field, GITIGNORE, MATCHINGS, PAD, Places, RENAME, REPLACE, row_height};
 use crate::plan::{Item, Outcome, relative};
+use crate::text::shorten;
 
 const ICON: i32 = 16;
 
@@ -18,7 +19,7 @@ impl Window {
         canvas.fill(self.layout.work_inner(), GREY1);
         self.paint_choices(canvas, &places);
         self.paint_list(canvas, &places);
-        self.paint_preview(canvas, places.preview);
+        self.paint_preview(canvas);
         self.paint_status(canvas, places.status);
         self.paint_furniture(canvas);
         let bounds = self.bounds();
@@ -120,7 +121,8 @@ impl Window {
         self.paint_text(canvas, after_icon(r), &entry.name, ink);
     }
 
-    /// The path, how often something is replaced in it, and its new name.
+    /// The path, how often something is replaced in it, and its new name,
+    /// or just an arrow if that would cost the path room.
     fn paint_item(&self, canvas: &mut Canvas, r: Rect, item: &Item, chosen: bool) {
         let ink = |ink: u32| if chosen { WHITE } else { ink };
         let path = relative(&self.folder, &item.path).display().to_string();
@@ -128,23 +130,31 @@ impl Window {
         let mut text = after_icon(r);
         if item.replacements > 0 {
             let count = item.replacements.to_string();
-            text.w -= self.font.str_width(&count) + PAD;
-            self.font
-                .draw_str(canvas, text.right(), text.y + 1, &count, ink(GREY5));
+            let count_w = self.font.str_width(&count);
+            text.w -= count_w + PAD;
+            let (x, y) = (text.right() + PAD, text.y + 1);
+            self.font.draw_str(canvas, x, y, &count, ink(GREY5));
         }
+        let new = self.new_name(item, text.w - self.font.str_width(&path));
+        let new_w = self.font.str_width(&new);
+        text.w -= new_w;
         let colour = if item.problem.is_some() { RED } else { BLACK };
-        match item.renamed.as_deref().and_then(|to| to.file_name()) {
-            None => self.paint_text(canvas, text, &path, ink(colour)),
-            Some(name) => {
-                let name = format!(" → {}", name.to_string_lossy());
-                let name_w = self.font.str_width(&name).min(text.w / 2);
-                let (mut old, mut new) = (text, text);
-                old.w = (text.w - name_w).min(self.font.str_width(&path));
-                new.x += old.w;
-                new.w = name_w;
-                self.paint_text(canvas, old, &path, ink(colour));
-                self.paint_text(canvas, new, &name, ink(ARMY_GREEN));
-            }
+        self.paint_text(canvas, text, &path, ink(colour));
+        let x = text.x + self.font.str_width(&path).min(text.w);
+        self.font
+            .draw_str(canvas, x, text.y + 1, &new, ink(ARMY_GREEN));
+    }
+
+    /// An arrow and the new name of `item`, if it gets one; without the
+    /// name if that is wider than `room`.
+    pub(super) fn new_name(&self, item: &Item, room: i32) -> String {
+        let Some(name) = item.renamed.as_deref().and_then(|to| to.file_name()) else {
+            return String::new();
+        };
+        let full = format!(" → {}", name.to_string_lossy());
+        match self.font.str_width(&full) <= room {
+            true => full,
+            false => " →".to_owned(),
         }
     }
 
@@ -153,8 +163,19 @@ impl Window {
         icons::draw(canvas, icon, name, dir, &self.font);
     }
 
-    fn paint_preview(&self, canvas: &mut Canvas, pane: Rect) {
+    /// The full path in black on grey, so that it is not taken for a line
+    /// of the file, and what happens below it.
+    fn paint_preview(&self, canvas: &mut Canvas) {
+        let (heading, pane) = self.preview_panes();
         canvas.fill(pane, WHITE);
+        canvas.fill(heading, GREY1);
+        let first = heading.y + PAD / 2 + 1;
+        for (line, n) in self.heading().iter().zip(0..) {
+            let y = first + n * self.font.height;
+            if y + self.font.height <= heading.bottom() {
+                self.font.draw_str(canvas, heading.x + PAD, y, line, BLACK);
+            }
+        }
         for (row, r) in self.visible_rows(pane, self.down.offset, self.preview.len()) {
             let row = &self.preview[row];
             canvas.fill(r, row.back.unwrap_or(WHITE));
@@ -166,6 +187,7 @@ impl Window {
                 x += self.font.draw_str(canvas, x, r.y + 1, &shown, *ink);
             }
         }
+        canvas.fill(Rect::new(pane.x, heading.y, pane.w, 1), BLACK);
         canvas.fill(Rect::new(pane.x, pane.y, pane.w, 1), BLACK);
     }
 
@@ -225,16 +247,10 @@ impl Window {
             .map(move |(row, n)| (row, Rect::new(pane.x, pane.y + 1 + n * h, pane.w, h)))
     }
 
-    /// `text` in `r`; of a text too long for it, the end.
+    /// `text` in `r`, without its middle if it is too long.
     fn paint_text(&self, canvas: &mut Canvas, r: Rect, text: &str, ink: u32) {
         let fits = usize::try_from(r.w / self.font.width).unwrap_or_default();
-        let length = text.chars().count();
-        let shown: String = match length <= fits {
-            true => text.to_owned(),
-            false => std::iter::once('…')
-                .chain(text.chars().skip(length + 1 - fits.max(1)))
-                .collect(),
-        };
+        let shown = shorten(text, fits);
         let y = r.y + (r.h - self.font.height) / 2;
         self.font.draw_str(canvas, r.x, y, &shown, ink);
     }

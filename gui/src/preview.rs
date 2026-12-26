@@ -96,7 +96,7 @@ fn name(path: &Path) -> String {
 }
 
 /// `text` with tabs as spaces and other control characters as dots.
-fn printable(text: &str) -> String {
+pub fn printable(text: &str) -> String {
     text.trim_end_matches('\r')
         .replace('\t', "    ")
         .replace(char::is_control, "·")

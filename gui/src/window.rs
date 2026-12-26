@@ -23,10 +23,11 @@ use wimp::input::Input;
 use wimp::palette::RED;
 use wimp::store::{self, Entry};
 
-use crate::layout::{Field, Places};
+use crate::layout::{Field, PAD, Places, row_height};
 use crate::pane::Scroll;
 use crate::plan::{Item, Job, Outcome};
 use crate::preview::{self, Row};
+use crate::text::wrap;
 use crate::work::{News, Work};
 
 type Action = wimp::app::Action<Window>;
@@ -198,6 +199,39 @@ impl Window {
 
     fn selected_item(&self) -> Option<&Item> {
         self.items.get(self.selected?)
+    }
+
+    /// The path of the row selected.
+    fn selected_path(&self) -> Option<PathBuf> {
+        let row = self.selected?;
+        match self.state {
+            State::Browsing => Some(self.folder.join(&self.listing.get(row)?.name)),
+            _ => Some(self.items.get(row)?.path.clone()),
+        }
+    }
+
+    /// The full path of the row selected, in the lines it takes above the
+    /// preview; none without a selection.
+    fn heading(&self) -> Vec<String> {
+        let pane = self.places().preview;
+        let width = usize::try_from((pane.w - 2 * PAD) / self.font.width).unwrap_or_default();
+        self.selected_path().map_or_else(Vec::new, |path| {
+            wrap(&preview::printable(&path.to_string_lossy()), width)
+        })
+    }
+
+    /// The preview pane, divided into the heading and the rows below it.
+    fn preview_panes(&self) -> (Rect, Rect) {
+        let pane = self.places().preview;
+        let lines = i32::try_from(self.heading().len()).unwrap_or(i32::MAX);
+        let h = match lines {
+            0 => 0,
+            n => n.saturating_mul(self.font.height).saturating_add(PAD),
+        };
+        let h = h.min(pane.h - row_height(&self.font)).max(0);
+        let heading = Rect { h, ..pane };
+        let rows = Rect::new(pane.x, pane.y + h, pane.w, pane.h - h);
+        (heading, rows)
     }
 
     /// Selects a row and shows what happens to it.

@@ -62,6 +62,9 @@ it. With `sv -s foo bar_baz`:
 | `Foo`        | `BarBaz`         |
 | `FOO`        | `BAR_BAZ`        |
 
+That only changes the separator of a NEW typed in the same case as OLD.
+With `sv -s foo HTTPServer`, `foo-client` becomes `HTTPServer-client`.
+
 Matches inside longer words count: `cat` is found in `concatenate`,
 unless you pass `-e concatenate`.
 
@@ -90,7 +93,8 @@ one of them](assets/sv-gui.png)
   type a path under Folder and press Return.
 - Type something under Old and the list shows every file and folder that
   would change, with the number of replacements and the new name.
-- Click one to see its lines before and after.
+- Click one to see its full path, and its lines before and after. In the
+  list, long paths lose their middle.
 - Replace asks once more, then does what the preview showed. A file that
   changed in the meantime is left alone and reported.
 
