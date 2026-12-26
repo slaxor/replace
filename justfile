@@ -53,9 +53,14 @@ ci:
 dist:
     scripts/dist.sh
 
-# Tags and pushes 1.2.3, or the last tag's next major, minor or patch; CI does the rest.
-release version='patch': ci
+# Tags and pushes 1.2.3, or the last tag's next major, minor or patch, and publishes the crates; CI does the rest.
+release version='patch': ci && publish
+    cargo publish --dry-run --no-verify
     bash "$(just wimp-dir)/scripts/version.sh" release {{version}}
+
+# Sends the crates to crates.io, all but subvert-gui.
+publish:
+    cargo publish
 
 # Moves wimp, the toolkit and the release scripts, to its newest commit.
 wimp:

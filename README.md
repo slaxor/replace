@@ -292,8 +292,10 @@ there, and on GitHub's too if these are set under Actions:
 
 `just wimp` moves to the newest wimp, which has the release scripts too.
 The tag goes to GitHub with the release; `master` there is pushed by hand.
-So are the crates: `cargo publish` sends all but `subvert-gui`, which needs
-wimp from git, to crates.io.
+
+After the push, `just release` sends the crates to crates.io, all but
+`subvert-gui`, which needs wimp from git. That takes a `cargo login` once.
+If only that step failed, `just publish` repeats it.
 
 ## License
 
