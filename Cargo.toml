@@ -3,6 +3,8 @@ members = ["lib", "review", "cli", "gui"]
 resolver = "2"
 
 [workspace.dependencies]
+subvert = { path = "lib", version = "3.0.0" }
+subvert-review = { path = "review", version = "3.0.0" }
 wimp = { git = "https://github.com/slaxor/wimp" }
 
 [workspace.package]
@@ -12,6 +14,8 @@ rust-version = "1.90"
 license = "GPL-3.0-only"
 authors = ["Sascha Teske"]
 homepage = "https://github.com/slaxor/subvert"
+repository = "https://github.com/slaxor/subvert"
+readme = "README.md"
 
 # Names for the functions in the flame graphs
 [profile.bench]

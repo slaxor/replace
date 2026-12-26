@@ -19,7 +19,7 @@ dry run: 5 replacements in 1 file
 ```sh
 nix profile install github:slaxor/subvert       # subvert, with man page
 nix profile install github:slaxor/subvert#gui   # subvert-gui, on Linux
-cargo install --git https://github.com/slaxor/subvert subvert-cli
+cargo install subvert-cli                       # subvert
 ```
 
 The [releases](https://github.com/slaxor/subvert/releases) have
@@ -123,8 +123,8 @@ if some file failed and 2 for wrong arguments.
 script passes on what somebody else typed:
 
 ```sh
-subvert --exclude="$pattern" -- "$old" "$new" "$folder"
-timeout 10 subvert -E -- "$old" "$new" "$folder"
+subvert --exclude="${pattern}" -- "${old}" "${new}" "${folder}"
+timeout 10 subvert -E -- "${old}" "${new}" "${folder}"
 ```
 
 - `--` keeps OLD and NEW from being read as options.
@@ -171,7 +171,7 @@ current directory as usual, or from Folder if that is somewhere else.
 `subvert-gui [folder]` does the same with a preview, on Linux and Windows:
 
 ![A folder, what to replace, the files it would change and the lines in
-one of them](assets/subvert-gui.png)
+one of them](https://raw.githubusercontent.com/slaxor/subvert/master/assets/subvert-gui.png)
 
 - As long as Old is empty the list shows the folder: click through it, or
   type a path under Folder and press Return.
@@ -192,11 +192,10 @@ It is built on [wimp](https://github.com/slaxor/wimp).
 
 ## Library
 
-Everything `subvert` does is in the crate `subvert`, for programs of your own.
-It is not on crates.io yet, so it needs the address:
+Everything `subvert` does is in the crate `subvert`, for programs of your own:
 
 ```sh
-cargo add --git https://github.com/slaxor/subvert subvert
+cargo add subvert
 ```
 
 A `Replacer` finds edits, `apply` makes them:
@@ -236,7 +235,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-| `subvert`             | Library                                               |
+| `subvert`        | Library                                               |
 | ---------------- | ----------------------------------------------------- |
 | `-s`, `-i`, `-S` | `Matching`                                            |
 | `-E`             | `Replacer::with_regex`                                |
@@ -246,7 +245,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `-n`             | `preview::changes`, `files::Rehearsal`                |
 | `-c`             | leave out of the edits what you do not want           |
 
-[`text.rs`](lib/examples/text.rs) and [`folder.rs`](lib/examples/folder.rs)
+[`text.rs`](https://github.com/slaxor/subvert/blob/master/lib/examples/text.rs) and
+[`folder.rs`](https://github.com/slaxor/subvert/blob/master/lib/examples/folder.rs)
 are complete programs. The second one does what `subvert -sgm -x '*.lock'`
 does, but only shows it unless you add `--write`:
 
@@ -292,8 +292,10 @@ there, and on GitHub's too if these are set under Actions:
 
 `just wimp` moves to the newest wimp, which has the release scripts too.
 The tag goes to GitHub with the release; `master` there is pushed by hand.
+So are the crates: `cargo publish` sends all but `subvert-gui`, which needs
+wimp from git, to crates.io.
 
 ## License
 
-GPLv3, see [LICENSE](./LICENSE). `subvert-gui` contains the Spleen font,
-see [LICENSE.spleen](./LICENSE.spleen).
+GPLv3, see [LICENSE](https://github.com/slaxor/subvert/blob/master/LICENSE). `subvert-gui` contains the Spleen font,
+see [LICENSE.spleen](https://github.com/slaxor/subvert/blob/master/LICENSE.spleen).

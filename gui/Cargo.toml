@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 homepage.workspace = true
+publish = false
 
 [[bin]]
 name = "subvert-gui"
@@ -13,9 +14,9 @@ path = "src/main.rs"
 
 [dependencies]
 wimp = { workspace = true, features = ["winit"] }
-subvert = { path = "../lib" }
-subvert-review = { path = "../review" }
+subvert.workspace = true
+subvert-review.workspace = true
 
 [dev-dependencies]
-subvert-review = { path = "../review", features = ["testing"] }
+subvert-review = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"

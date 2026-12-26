@@ -25,6 +25,7 @@ jobs:
     needs: [test]
     runs-on: nix
     steps:
+      - run: just torture
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

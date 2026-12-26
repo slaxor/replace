@@ -1,9 +1,12 @@
 [package]
 name = "subvert-cli"
+description = "Replaces text in files and their names and keeps naming styles, on the command line or full screen"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+readme.workspace = true
 
 [[bin]]
 name = "subvert"
@@ -14,11 +17,11 @@ anstream = "1.0.1"
 anstyle = "1.0.15"
 clap = { version = "4.6.10", features = ["derive"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
-subvert = { path = "../lib" }
-subvert-review = { path = "../review" }
+subvert.workspace = true
+subvert-review.workspace = true
 tui-input = { version = "0.15.6", default-features = false, features = ["crossterm"] }
 
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-subvert-review = { path = "../review", features = ["testing"] }
+subvert-review = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"

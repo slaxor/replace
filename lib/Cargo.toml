@@ -1,9 +1,12 @@
 [package]
 name = "subvert"
+description = "Search and replace that keeps naming styles, after the :Subvert command of vim-abolish"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 fancy-regex = "0.22.0"

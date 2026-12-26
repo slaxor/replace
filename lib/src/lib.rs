@@ -40,5 +40,5 @@ pub use replacer::{Edit, Matching, Replacer, apply};
 
 /// Compiles and runs the examples in the README.
 #[cfg(doctest)]
-#[doc = include_str!("../../README.md")]
+#[doc = include_str!(concat!("../", env!("CARGO_PKG_README")))]
 struct Readme;
