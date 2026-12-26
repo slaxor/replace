@@ -29,6 +29,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: just dist
+      - run: echo "WIMP=$(just wimp-dir)" >> "${GITHUB_ENV}"
       - if: startsWith(github.ref, 'refs/tags/v')
         run: bash "${WIMP}/scripts/gitea-release.sh" "${GITHUB_REF_NAME}" dist/*
         env:

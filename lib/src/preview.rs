@@ -1,0 +1,149 @@
+//! Showing what edits do to the lines they touch, for front ends to
+//! draw as they like.
+
+use std::ops::Range;
+
+use crate::Edit;
+
+/// A stretch of a line, either replaced or as it was.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Piece {
+    pub text: String,
+    pub changed: bool,
+}
+
+/// A line in the order of its pieces.
+pub type Line = Vec<Piece>;
+
+/// Neighbouring lines before and after the edits in them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    /// The number of the first line, counting from 1.
+    pub number: usize,
+    pub before: Vec<Line>,
+    pub after: Vec<Line>,
+}
+
+/// The changes `edits` make to `text`, one for each group of edits that
+/// share lines. The edits have to be in order.
+pub fn changes(text: &[u8], edits: &[Edit]) -> Vec<Change> {
+    edits
+        .chunk_by(|a, b| !text[a.range.end..b.range.start].contains(&b'\n'))
+        .filter_map(|edits| change(text, edits))
+        .collect()
+}
+
+/// The change `edits` make together, nothing without edits.
+pub fn change(text: &[u8], edits: &[Edit]) -> Option<Change> {
+    let (first, last) = (edits.first()?, edits.last()?);
+    let lines = line_start(text, first.range.start)..line_end(text, last.range.end);
+    let newlines = text[..lines.start].iter().filter(|&&b| b == b'\n').count();
+    Some(Change {
+        number: newlines + 1,
+        before: split(text, &lines, edits, |edit| lossy(&text[edit.range.clone()])),
+        after: split(text, &lines, edits, |edit| edit.with.clone()),
+    })
+}
+
+/// `lines` of `text` in pieces, with what `show` says for each edit.
+fn split(
+    text: &[u8],
+    lines: &Range<usize>,
+    edits: &[Edit],
+    show: impl Fn(&Edit) -> String,
+) -> Vec<Line> {
+    let mut out = vec![Line::new()];
+    let mut done = lines.start;
+    for edit in edits {
+        push(&mut out, &lossy(&text[done..edit.range.start]), false);
+        push(&mut out, &show(edit), true);
+        done = edit.range.end;
+    }
+    push(&mut out, &lossy(&text[done..lines.end]), false);
+    out
+}
+
+/// Adds `text` to the last of `lines`, and a line for each newline in it.
+fn push(lines: &mut Vec<Line>, text: &str, changed: bool) {
+    for (i, part) in text.split('\n').enumerate() {
+        if i > 0 {
+            lines.push(Line::new());
+        }
+        if let (Some(line), false) = (lines.last_mut(), part.is_empty()) {
+            line.push(Piece {
+                text: part.to_owned(),
+                changed,
+            });
+        }
+    }
+}
+
+fn lossy(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+fn line_start(text: &[u8], at: usize) -> usize {
+    let newline = text[..at].iter().rposition(|&b| b == b'\n');
+    newline.map_or(0, |i| i + 1)
+}
+
+fn line_end(text: &[u8], at: usize) -> usize {
+    let newline = text[at..].iter().position(|&b| b == b'\n');
+    newline.map_or(text.len(), |i| at + i)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Matching, Replacer};
+
+    /// Lines as text, what changed in brackets.
+    fn shown(lines: &[Line]) -> Vec<String> {
+        let piece = |p: &Piece| match p.changed {
+            true => format!("[{}]", p.text),
+            false => p.text.clone(),
+        };
+        lines
+            .iter()
+            .map(|line| line.iter().map(piece).collect())
+            .collect()
+    }
+
+    #[test]
+    fn shows_whole_lines_before_and_after() {
+        type Shown<'a> = (usize, &'a [&'a str], &'a [&'a str]);
+        let cases: [(&str, &str, &str, &[Shown]); 6] = [
+            ("foo", "X", "foo", &[(1, &["[foo]"], &["[X]"])]),
+            (
+                "foo",
+                "X",
+                "a\nfoo b foo\nc\n",
+                &[(2, &["[foo] b [foo]"], &["[X] b [X]"])],
+            ),
+            (
+                "foo",
+                "X",
+                "foo\nfoo\n",
+                &[(1, &["[foo]"], &["[X]"]), (2, &["[foo]"], &["[X]"])],
+            ),
+            ("foo", "", "a foo", &[(1, &["a [foo]"], &["a "])]),
+            (
+                "a\nb",
+                "X",
+                "1 a\nb 2",
+                &[(1, &["1 [a]", "[b] 2"], &["1 [X] 2"])],
+            ),
+            ("foo", "X", "nothing", &[]),
+        ];
+        for (old, new, text, want) in cases {
+            let replacer = Replacer::new(old, new, Matching::Exact, &[]).expect("a pattern");
+            let changes = changes(text.as_bytes(), &replacer.edits(text.as_bytes()));
+            assert_eq!(changes.len(), want.len(), "{text:?}");
+            for (change, (number, before, after)) in changes.iter().zip(want) {
+                assert_eq!(change.number, *number, "{text:?}");
+                assert_eq!(shown(&change.before), *before, "{text:?}");
+                assert_eq!(shown(&change.after), *after, "{text:?}");
+            }
+        }
+    }
+}

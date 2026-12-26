@@ -1,0 +1,20 @@
+[package]
+name = "replace-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "sv-gui"
+path = "src/main.rs"
+
+[dependencies]
+wimp = { workspace = true, features = ["winit"] }
+regex = "1.13.2"
+replace = { path = "../lib" }
+
+[dev-dependencies]
+tempfile = "3.27.0"

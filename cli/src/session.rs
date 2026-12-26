@@ -1,10 +1,8 @@
 //! One run: changing contents, then names, and reporting both.
 
 use std::fmt::Display;
-use std::fs;
 use std::io::{self, BufRead, Write};
-use std::os::unix::ffi::OsStrExt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use replace::walk::Entry;
 use replace::{Edit, Replacer, apply, files};
@@ -74,13 +72,11 @@ impl<R: BufRead, W: Write> Session<R, W> {
     }
 
     fn change_content(&mut self, path: &Path) -> io::Result<()> {
-        let content = match fs::read(path) {
-            Ok(content) => content,
+        let content = match files::read_text(path) {
+            Ok(Some(content)) => content,
+            Ok(None) => return Ok(()),
             Err(error) => return self.fail_at(path, error),
         };
-        if files::is_binary(&content) {
-            return Ok(());
-        }
         let edits = self.replacer.edits(&content);
         if edits.is_empty() {
             return Ok(());
@@ -100,7 +96,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
     }
 
     fn rename(&mut self, from: &Path) -> io::Result<()> {
-        let to = match self.new_path(from) {
+        let to = match self.replacer.new_path(from) {
             Ok(Some(to)) => to,
             Ok(None) => return Ok(()),
             Err(error) => return self.fail_at(from, error),
@@ -122,18 +118,6 @@ impl<R: BufRead, W: Write> Session<R, W> {
             from.display(),
             to.display()
         )
-    }
-
-    /// Where `path` gets renamed to, if its name contains the old text.
-    fn new_path(&self, path: &Path) -> io::Result<Option<PathBuf>> {
-        let Some(name) = path.file_name().map(OsStrExt::as_bytes) else {
-            return Ok(None);
-        };
-        let edits = self.replacer.edits(name);
-        if edits.is_empty() {
-            return Ok(None);
-        }
-        files::with_name(path, &apply(name, &edits)).map(Some)
     }
 
     fn report_edits(&mut self, path: &Path, count: usize) -> io::Result<()> {

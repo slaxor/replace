@@ -6,19 +6,9 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Only for its scripts: versions and releases
-    wimp = {
-      url = "github:slaxor/wimp";
-      flake = false;
-    };
   };
   outputs =
-    {
-      nixpkgs,
-      rust-overlay,
-      wimp,
-      ...
-    }:
+    { nixpkgs, rust-overlay, ... }:
     let
       systems = [
         "x86_64-linux"
@@ -38,25 +28,64 @@
           )
         );
       cargoToml = fromTOML (builtins.readFile ./Cargo.toml);
+      # The binary of one member of the workspace
+      build =
+        pkgs: member: attrs:
+        pkgs.rustPlatform.buildRustPackage (
+          {
+            version = cargoToml.workspace.package.version;
+            src = ./.;
+            cargoLock = {
+              lockFile = ./Cargo.lock;
+              outputHashes = builtins.fromJSON (builtins.readFile ./outputHashes.json);
+            };
+            cargoBuildFlags = [ "--package=${member}" ];
+            cargoTestFlags = [ "--package=${member}" ];
+          }
+          // attrs
+        );
+      # What sv-gui loads when it starts
+      guiLibs =
+        pkgs: with pkgs; [
+          wayland
+          libxkbcommon
+          libx11
+          libxcursor
+          libxi
+          libxrandr
+        ];
     in
     {
-      packages = forAllSystems (pkgs: {
-        default = pkgs.rustPlatform.buildRustPackage {
-          pname = "sv";
-          version = cargoToml.workspace.package.version;
-          src = ./.;
-          cargoLock.lockFile = ./Cargo.lock;
-          nativeBuildInputs = [
-            pkgs.help2man
-            pkgs.installShellFiles
-          ];
-          postInstall = ''
-            help2man --no-info --name "replace text in files" --output sv.1 "$out/bin/sv"
-            installManPage sv.1
-          '';
-          meta.mainProgram = "sv";
-        };
-      });
+      packages = forAllSystems (
+        pkgs:
+        {
+          default = build pkgs "replace-cli" {
+            pname = "sv";
+            nativeBuildInputs = [
+              pkgs.help2man
+              pkgs.installShellFiles
+            ];
+            postInstall = ''
+              help2man --no-info --name "replace text in files" --output sv.1 "$out/bin/sv"
+              installManPage sv.1
+            '';
+            meta.mainProgram = "sv";
+          };
+        }
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          gui = build pkgs "replace-gui" {
+            pname = "sv-gui";
+            postInstall = ''
+              install -Dm644 packaging/sv-gui.desktop -t "$out/share/applications"
+              install -Dm644 packaging/icon.svg "$out/share/icons/hicolor/scalable/apps/sv-gui.svg"
+            '';
+            postFixup = ''
+              patchelf --add-rpath ${pkgs.lib.makeLibraryPath (guiLibs pkgs)} "$out/bin/sv-gui"
+            '';
+            meta.mainProgram = "sv-gui";
+          };
+        }
+      );
       devShells = forAllSystems (
         pkgs:
         let
@@ -72,25 +101,25 @@
               ];
             })
             pkgs.just
+            pkgs.jq
             pkgs.cargo-nextest
           ];
           releaseTools = [
             pkgs.cargo-zigbuild
             pkgs.help2man
             pkgs.curl
-            pkgs.jq
             pkgs.gh
           ];
+          libraryPath = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux (
+            pkgs.lib.makeLibraryPath (guiLibs pkgs)
+          );
         in
         {
           default = pkgs.mkShell {
             packages = tools;
-            WIMP = "${wimp}";
+            LD_LIBRARY_PATH = libraryPath;
           };
-          ci = pkgs.mkShell {
-            packages = tools ++ releaseTools;
-            WIMP = "${wimp}";
-          };
+          ci = pkgs.mkShell { packages = tools ++ releaseTools; };
         }
       );
     };

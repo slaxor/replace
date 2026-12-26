@@ -1,9 +1,13 @@
 //! Finding the old text and deciding what replaces it.
 
+use std::io;
 use std::ops::Range;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 
 use regex::bytes::{Regex, RegexBuilder};
 
+use crate::files;
 use crate::variants::{Variants, variants};
 
 /// Which spellings of the old text match.
@@ -74,6 +78,19 @@ impl Replacer {
             })
             .filter(|edit| edit.with.as_bytes() != &text[edit.range.clone()])
             .collect()
+    }
+
+    /// Where the file or directory at `path` gets renamed to, if its name
+    /// contains the old text.
+    pub fn new_path(&self, path: &Path) -> io::Result<Option<PathBuf>> {
+        let Some(name) = path.file_name().map(OsStrExt::as_bytes) else {
+            return Ok(None);
+        };
+        let edits = self.edits(name);
+        if edits.is_empty() {
+            return Ok(None);
+        }
+        files::with_name(path, &apply(name, &edits)).map(Some)
     }
 
     fn replacement(&self, text: &[u8], range: &Range<usize>) -> &str {
@@ -229,6 +246,22 @@ mod tests {
         let replacer = Replacer::new("foo", "bar", Matching::Subvert, &[]).expect("a pattern");
         let text = b"\xe4 Foo \xff";
         assert_eq!(apply(text, &replacer.edits(text)), b"\xe4 Bar \xff");
+    }
+
+    #[test]
+    fn only_the_last_name_of_a_path_changes() {
+        let cases = [
+            ("new", "foo/foo-bar.txt", Some("foo/new-bar.txt")),
+            ("new", "foo/bar.txt", None),
+            ("new", "/", None),
+        ];
+        for (new, path, want) in cases {
+            let replacer = Replacer::new("foo", new, Matching::Exact, &[]).expect("a pattern");
+            let got = replacer.new_path(Path::new(path)).expect("a file name");
+            assert_eq!(got.as_deref(), want.map(Path::new), "{path}");
+        }
+        let replacer = Replacer::new("foo", "a/b", Matching::Exact, &[]).expect("a pattern");
+        assert!(replacer.new_path(Path::new("foo")).is_err());
     }
 
     #[test]

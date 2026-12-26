@@ -1,92 +1,48 @@
-//! Showing a change before it is made.
-
-use std::ops::Range;
+//! Changes as text for the terminal.
 
 use anstyle::{AnsiColor, Style};
-use replace::Edit;
+use replace::preview::{Change, Line};
 
 const OLD: Style = AnsiColor::Red.on_default().bold();
 const NEW: Style = AnsiColor::Green.on_default().bold();
 
-/// `edits` split into groups that share lines of `text`.
-pub fn by_line<'a>(text: &[u8], edits: &'a [Edit]) -> impl Iterator<Item = &'a [Edit]> {
-    edits.chunk_by(|a, b| !text[a.range.end..b.range.start].contains(&b'\n'))
+/// The lines of `change`, before and after, with their numbers.
+pub fn render(change: &Change) -> String {
+    numbered(change.number, '-', &change.before, OLD)
+        + &numbered(change.number, '+', &change.after, NEW)
 }
 
-/// The lines that `edits` touch, before and after, with their number.
-pub fn change(text: &[u8], edits: &[Edit]) -> String {
-    let (Some(first), Some(last)) = (edits.first(), edits.last()) else {
-        return String::new();
-    };
-    let lines = line_start(text, first.range.start)..line_end(text, last.range.end);
-    let number = 1 + text[..lines.start].iter().filter(|&&b| b == b'\n').count();
-    let before = highlight(text, &lines, edits, OLD, |edit| {
-        lossy(&text[edit.range.clone()])
-    });
-    let after = highlight(text, &lines, edits, NEW, |edit| edit.with.clone());
-    numbered(number, '-', &before) + &numbered(number, '+', &after)
-}
-
-fn highlight(
-    text: &[u8],
-    lines: &Range<usize>,
-    edits: &[Edit],
-    style: Style,
-    show: impl Fn(&Edit) -> String,
-) -> String {
-    let mut out = String::new();
-    let mut done = lines.start;
-    for edit in edits {
-        out += &lossy(&text[done..edit.range.start]);
-        out += &format!("{style}{}{style:#}", show(edit));
-        done = edit.range.end;
-    }
-    out + &lossy(&text[done..lines.end])
-}
-
-fn numbered(first: usize, sign: char, lines: &str) -> String {
+fn numbered(first: usize, sign: char, lines: &[Line], style: Style) -> String {
     lines
-        .split('\n')
+        .iter()
         .enumerate()
-        .map(|(i, line)| format!("{}{sign} {line}\n", first + i))
+        .map(|(i, line)| format!("{}{sign} {}\n", first + i, styled(line, style)))
         .collect()
 }
 
-fn lossy(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).into_owned()
-}
-
-fn line_start(text: &[u8], at: usize) -> usize {
-    let newline = text[..at].iter().rposition(|&b| b == b'\n');
-    newline.map_or(0, |i| i + 1)
-}
-
-fn line_end(text: &[u8], at: usize) -> usize {
-    let newline = text[at..].iter().position(|&b| b == b'\n');
-    newline.map_or(text.len(), |i| at + i)
+fn styled(line: &Line, style: Style) -> String {
+    line.iter()
+        .map(|piece| match piece.changed {
+            true => format!("{style}{}{style:#}", piece.text),
+            false => piece.text.clone(),
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use replace::{Matching, Replacer};
+    use replace::{Matching, Replacer, preview};
 
     #[test]
-    fn shows_whole_lines_before_and_after() {
-        let cases = [
-            ("foo", "1- foo\n1+ X\n"),
-            ("a\nfoo b foo\nc\n", "2- foo b foo\n2+ X b X\n"),
-            ("foo\nfoo\n", "1- foo\n1+ X\n2- foo\n2+ X\n"),
-            ("nothing", ""),
-        ];
+    fn numbers_and_signs_the_lines() {
         let replacer = Replacer::new("foo", "X", Matching::Exact, &[]).expect("a pattern");
-        for (text, want) in cases {
-            let edits = replacer.edits(text.as_bytes());
-            let shown: String = by_line(text.as_bytes(), &edits)
-                .map(|edits| change(text.as_bytes(), edits))
-                .collect();
-            let plain = anstream::adapter::strip_str(&shown).to_string();
-            assert_eq!(plain, want, "{text:?}");
-        }
+        let text = b"a\nfoo b foo\n";
+        let shown: String = preview::changes(text, &replacer.edits(text))
+            .iter()
+            .map(render)
+            .collect();
+        let plain = anstream::adapter::strip_str(&shown).to_string();
+        assert_eq!(plain, "2- foo b foo\n2+ X b X\n");
     }
 }

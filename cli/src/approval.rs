@@ -3,9 +3,9 @@
 use std::io::{self, BufRead, Write};
 use std::path::Path;
 
-use replace::Edit;
+use replace::{Edit, preview};
 
-use crate::preview;
+use crate::preview::render;
 
 /// How changes get approved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,8 +72,8 @@ impl<R: BufRead, W: Write> Approval<R, W> {
 
     fn show(&mut self, path: &Path, text: &[u8], edits: Vec<Edit>) -> io::Result<Vec<Edit>> {
         writeln!(self.output, "{}", path.display())?;
-        for line in preview::by_line(text, &edits) {
-            write!(self.output, "{}", preview::change(text, line))?;
+        for change in preview::changes(text, &edits) {
+            write!(self.output, "{}", render(&change))?;
         }
         Ok(edits)
     }
@@ -83,8 +83,9 @@ impl<R: BufRead, W: Write> Approval<R, W> {
         let mut approved = Vec::new();
         let mut edits = edits.into_iter();
         while let Some(edit) = edits.next() {
-            let change = preview::change(text, std::slice::from_ref(&edit));
-            write!(self.output, "{change}")?;
+            if let Some(change) = preview::change(text, std::slice::from_ref(&edit)) {
+                write!(self.output, "{}", render(&change))?;
+            }
             match self.ask()? {
                 Answer::Yes => approved.push(edit),
                 Answer::No => {}

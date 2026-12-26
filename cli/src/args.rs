@@ -93,6 +93,7 @@ impl Args {
             gitignore: self.gitignore,
             exclude: self.exclude.clone(),
             exclude_from: self.exclude_from.clone(),
+            base: None,
         }
     }
 

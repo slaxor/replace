@@ -1,6 +1,7 @@
 //! Finding the files and directories to work on.
 
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -18,11 +19,15 @@ pub struct Filter {
     pub exclude: Vec<String>,
     /// Files with such patterns.
     pub exclude_from: Vec<PathBuf>,
+    /// The directory that patterns with a slash start from, the current
+    /// one if None.
+    pub base: Option<PathBuf>,
 }
 
 impl Filter {
     fn excluded(&self) -> Result<Gitignore, Error> {
-        let mut builder = GitignoreBuilder::new(env::current_dir()?);
+        let base = self.base.clone().map_or_else(env::current_dir, Ok)?;
+        let mut builder = GitignoreBuilder::new(base);
         for file in &self.exclude_from {
             if let Some(error) = builder.add(file) {
                 return Err(error);
@@ -88,12 +93,14 @@ impl From<DirEntry> for Entry {
     }
 }
 
+/// Whether `name` is that of a version control directory like `.git`.
+pub fn is_version_control(name: &OsStr) -> bool {
+    VERSION_CONTROL.iter().any(|known| name == *known)
+}
+
 fn is_left_out(entry: &DirEntry, excluded: &Gitignore) -> bool {
     let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
-    VERSION_CONTROL
-        .iter()
-        .any(|name| entry.file_name() == *name)
-        || excluded.matched(entry.path(), is_dir).is_ignore()
+    is_version_control(entry.file_name()) || excluded.matched(entry.path(), is_dir).is_ignore()
 }
 
 /// `paths` without those inside another one, which would be visited twice.
@@ -164,7 +171,7 @@ mod tests {
             exclude: patterns.iter().map(|&p| p.to_owned()).collect(),
             ..Filter::default()
         };
-        let cases: [(&str, Filter, &[&str]); 6] = [
+        let cases: [(&str, Filter, &[&str]); 7] = [
             (
                 "only version control by default",
                 Filter::default(),
@@ -194,6 +201,21 @@ mod tests {
                 &[".gitea/ci.yml", "a.lock", "src/b.txt"],
             ),
             (
+                "pattern from the base",
+                Filter {
+                    exclude: vec!["/src/gen/".into(), "/b.txt".into()],
+                    base: Some(dir.path().to_path_buf()),
+                    ..Filter::default()
+                },
+                &[
+                    ".gitea/ci.yml",
+                    "a.lock",
+                    "a.txt",
+                    "src/b.txt",
+                    "target/d.txt",
+                ],
+            ),
+            (
                 "patterns from a file",
                 Filter {
                     exclude_from: vec![dir.path().join("excludes")],
@@ -209,7 +231,7 @@ mod tests {
             ),
         ];
         for (name, filter, want) in cases {
-            assert_eq!(files(&dir, &["."], &filter), want, "{name}");
+            assert_eq!(files(&dir, &[""], &filter), want, "{name}");
         }
     }
 

@@ -9,9 +9,19 @@ use std::path::{Path, PathBuf};
 
 use tempfile::NamedTempFile;
 
-/// Whether `content` is binary, by the same sign git and grep use.
-pub fn is_binary(content: &[u8]) -> bool {
-    content.contains(&0)
+/// The content of the file at `path`, or None if it is binary, by the
+/// same sign git and grep use.
+pub fn read_text(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    let content = fs::read(path)?;
+    Ok((!content.contains(&0)).then_some(content))
+}
+
+/// Fails if the file at `path` is read-only.
+pub fn ensure_writable(path: &Path) -> io::Result<()> {
+    if fs::metadata(path)?.permissions().readonly() {
+        return Err(io::Error::new(ErrorKind::PermissionDenied, "read-only"));
+    }
+    Ok(())
 }
 
 /// Replaces the content of the file at `path`, keeping its owner and
@@ -19,10 +29,8 @@ pub fn is_binary(content: &[u8]) -> bool {
 /// a full disk or an interruption leaves the old one intact.
 pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     let path = fs::canonicalize(path)?;
+    ensure_writable(&path)?;
     let metadata = fs::metadata(&path)?;
-    if metadata.permissions().readonly() {
-        return Err(io::Error::new(ErrorKind::PermissionDenied, "read-only"));
-    }
     let mut file = NamedTempFile::new_in(path.parent().unwrap_or(Path::new("/")))?;
     file.write_all(content)?;
     let created = file.as_file().metadata()?;

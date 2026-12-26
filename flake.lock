@@ -19,8 +19,7 @@
     "root": {
       "inputs": {
         "nixpkgs": "nixpkgs",
-        "rust-overlay": "rust-overlay",
-        "wimp": "wimp"
+        "rust-overlay": "rust-overlay"
       }
     },
     "rust-overlay": {
@@ -40,22 +39,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "wimp": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1798161294,
-        "narHash": "sha256-F+R6Lcy5ZVHadWdOdx1F12aK85B1BpUvig1G/CXeAeE=",
-        "owner": "slaxor",
-        "repo": "wimp",
-        "rev": "4bc6b28dc9074435c8c3530015183cf2fa2b86c9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "slaxor",
-        "repo": "wimp",
         "type": "github"
       }
     }

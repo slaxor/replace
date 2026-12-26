@@ -17,7 +17,8 @@ dry run: 5 replacements in 1 file
 ## Install
 
 ```sh
-nix profile install github:slaxor/replace   # with man page
+nix profile install github:slaxor/replace       # sv, with man page
+nix profile install github:slaxor/replace#gui   # sv-gui, on Linux
 cargo install --git https://github.com/slaxor/replace replace-cli
 ```
 
@@ -78,13 +79,37 @@ Other hidden files are included.
 The exit status is 0 if everything went well, even without a match, 1
 if some file failed and 2 for wrong arguments.
 
+## With a window
+
+`sv-gui [folder]` does the same with a preview, natively on Linux:
+
+![A folder, what to replace, the files it would change and the lines in
+one of them](assets/sv-gui.png)
+
+- As long as Old is empty the list shows the folder: click through it, or
+  type a path under Folder and press Return.
+- Type something under Old and the list shows every file and folder that
+  would change, with the number of replacements and the new name.
+- Click one to see its lines before and after.
+- Replace asks once more, then does what the preview showed. A file that
+  changed in the meantime is left alone and reported.
+
+Leave out and Keep are `-x` and `-e` and take several entries with
+commas between them; a comma in an entry is `\,` and a backslash `\\`.
+Tab goes through the fields, Up and Down through the list, Page Up and
+Down through the preview; Ctrl-V pastes, Ctrl-R looks again, F1 tells
+the version.
+
+It is built on [wimp](https://github.com/slaxor/wimp).
+
 ## Library
 
 `lib/` is the crate `replace`; `just doc` opens its documentation.
 
 ## Development
 
-`nix develop`, then `just ci` checks what CI checks.
+`nix develop`, then `just ci` checks what CI checks, `just run` and `just
+gui` start the two programs.
 
 `just release 2.1.0` sets the version, tags it and pushes both to
 `origin`. CI on Gitea builds the archives and puts them on the release
@@ -94,8 +119,10 @@ there, and on GitHub's too if these are set under Actions:
 - secret `MIRROR_TOKEN`: a fine-grained GitHub token that may read and
   write its Contents
 
+`just wimp` moves to the newest wimp, which has the release scripts too.
 The tag goes to GitHub with the release; `master` there is pushed by hand.
 
 ## License
 
-GPLv3, see [LICENSE](./LICENSE).
+GPLv3, see [LICENSE](./LICENSE). `sv-gui` contains the Spleen font,
+see [LICENSE.spleen](./LICENSE.spleen).

@@ -20,6 +20,9 @@ fix:
 run *args:
     cargo run -p replace-cli -- {{args}}
 
+gui *args:
+    cargo run -p replace-gui -- {{args}}
+
 # What CI checks.
 ci:
     cargo fetch --locked
@@ -32,4 +35,14 @@ dist:
 
 # Tags and pushes 1.2.3, or the last tag's next major, minor or patch; CI does the rest.
 release version='patch': ci
-    bash "${WIMP}/scripts/version.sh" release {{version}}
+    bash "$(just wimp-dir)/scripts/version.sh" release {{version}}
+
+# Moves wimp, the toolkit and the release scripts, to its newest commit.
+wimp:
+    cargo update --package wimp
+    bash "$(just wimp-dir)/scripts/version.sh" hashes
+
+# wimp's checkout, where the release scripts are.
+[private]
+wimp-dir:
+    @cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name == "wimp") | .manifest_path | rtrimstr("/Cargo.toml")'
