@@ -44,6 +44,20 @@
           }
           // attrs
         );
+      # As in wimp's flake. nixos-26.11 has 0.23.4, which adds what Rust's
+      # Windows std needs to zig's own folder: read-only in the store.
+      cargoZigbuild =
+        pkgs:
+        pkgs.rustPlatform.buildRustPackage rec {
+          pname = "cargo-zigbuild";
+          version = "0.25.0";
+          src = pkgs.fetchCrate {
+            inherit pname version;
+            hash = "sha256-n26dPLcUD653Z5gbGYNxCHuQe/5HiFx3uTpJ08iXn1M=";
+          };
+          cargoLock.lockFile = "${src}/Cargo.lock";
+          doCheck = false;
+        };
       # What sv-gui loads when it starts
       guiLibs =
         pkgs: with pkgs; [
@@ -107,7 +121,8 @@
             pkgs.cargo-nextest
           ];
           releaseTools = [
-            pkgs.cargo-zigbuild
+            (cargoZigbuild pkgs)
+            pkgs.zig
             pkgs.help2man
             pkgs.nfpm
             pkgs.nsis
