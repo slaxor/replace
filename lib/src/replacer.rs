@@ -128,7 +128,7 @@ impl Replacer {
         }?;
         edits.retain(|edit| {
             let changes = edit.with.as_bytes() != &text[edit.range.clone()];
-            changes && !self.is_exception(text, &edit.range)
+            changes && !splits_char(text, &edit.range) && !self.is_exception(text, &edit.range)
         });
         Ok(edits)
     }
@@ -231,6 +231,13 @@ fn alternatives(variants: &Variants) -> String {
 
 fn escape(text: &str) -> String {
     fancy_regex::escape(text).into_owned()
+}
+
+/// Whether `range` is empty and inside a character of several bytes,
+/// where a regular expression like `a*` finds nothing just as well.
+fn splits_char(text: &[u8], range: &Range<usize>) -> bool {
+    let continues = |byte: &u8| byte & 0b1100_0000 == 0b1000_0000;
+    range.is_empty() && text.get(range.start).is_some_and(continues)
 }
 
 /// Whether `needle` occurs in `text` sharing at least a byte with `range`.
@@ -397,6 +404,7 @@ mod tests {
             ("a.*", "X", "ab\nac", "X\nX"),
             ("(?s)a.*", "X", "ab\nac", "X"),
             ("a.b", "X", "a.b axb", "X X"),
+            ("a*", "-", "né", "-n-é-"),
         ];
         for (old, new, text, want) in cases {
             assert_eq!(

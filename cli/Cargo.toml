@@ -19,5 +19,6 @@ replace-review = { path = "../review" }
 tui-input = { version = "0.15.6", default-features = false, features = ["crossterm"] }
 
 [dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 replace-review = { path = "../review", features = ["testing"] }
 tempfile = "3.27.0"

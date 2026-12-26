@@ -27,19 +27,31 @@ pub struct Change {
 /// The changes `edits` make to `text`, one for each group of edits that
 /// share lines. The edits have to be in order.
 pub fn changes(text: &[u8], edits: &[Edit]) -> Vec<Change> {
+    let mut number = 1;
+    let mut counted = 0;
     edits
         .chunk_by(|a, b| !text[a.range.end..b.range.start].contains(&b'\n'))
-        .filter_map(|edits| change(text, edits))
+        .filter_map(|edits| {
+            let start = line_start(text, edits.first()?.range.start);
+            number += newlines(&text[counted..start]);
+            counted = start;
+            change_at(number, text, edits)
+        })
         .collect()
 }
 
 /// The change `edits` make together, nothing without edits.
 pub fn change(text: &[u8], edits: &[Edit]) -> Option<Change> {
+    let start = line_start(text, edits.first()?.range.start);
+    change_at(newlines(&text[..start]) + 1, text, edits)
+}
+
+/// The change `edits` make together, the first in line `number`.
+fn change_at(number: usize, text: &[u8], edits: &[Edit]) -> Option<Change> {
     let (first, last) = (edits.first()?, edits.last()?);
     let lines = line_start(text, first.range.start)..line_end(text, last.range.end);
-    let newlines = text[..lines.start].iter().filter(|&&b| b == b'\n').count();
     Some(Change {
-        number: newlines + 1,
+        number,
         before: split(text, &lines, edits, |edit| lossy(&text[edit.range.clone()])),
         after: split(text, &lines, edits, |edit| edit.with.clone()),
     })
@@ -76,6 +88,10 @@ fn push(lines: &mut Vec<Line>, text: &str, changed: bool) {
             });
         }
     }
+}
+
+fn newlines(text: &[u8]) -> usize {
+    text.iter().filter(|&&byte| byte == b'\n').count()
 }
 
 fn lossy(bytes: &[u8]) -> String {

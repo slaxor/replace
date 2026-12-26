@@ -39,6 +39,7 @@ impl<'a> Sum<&'a Outcome> for Totals {
 pub struct Session<R, W> {
     replacer: Replacer,
     approval: Approval<R, W>,
+    rehearsal: files::Rehearsal,
     totals: Totals,
 }
 
@@ -47,6 +48,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
         Session {
             replacer,
             approval,
+            rehearsal: files::Rehearsal::default(),
             totals: Totals::default(),
         }
     }
@@ -122,7 +124,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
             return Ok(());
         }
         let renamed = match self.approval.is_dry_run() {
-            true => files::ensure_free(from, &to),
+            true => self.rehearsal.rename(from, &to),
             false => files::rename(from, &to),
         };
         if let Err(error) = renamed {

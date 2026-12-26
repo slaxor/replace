@@ -1,10 +1,11 @@
 //! Changing files without losing them halfway.
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf, is_separator};
 
-use tempfile::NamedTempFile;
+use tempfile::Builder;
 
 use crate::platform;
 
@@ -25,12 +26,14 @@ pub fn ensure_writable(path: &Path) -> io::Result<()> {
 
 /// Replaces the content of the file at `path`, keeping its owner and
 /// permissions. The new content goes to a temporary file first, so that
-/// a full disk or an interruption leaves the old one intact.
+/// a full disk or an interruption leaves the old one intact. If sv gets
+/// killed, that file stays behind as `.sv-` and some letters.
 pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
     let path = fs::canonicalize(path)?;
     ensure_writable(&path)?;
     let metadata = fs::metadata(&path)?;
-    let mut file = NamedTempFile::new_in(path.parent().unwrap_or(Path::new("/")))?;
+    let folder = path.parent().unwrap_or(Path::new("/"));
+    let mut file = Builder::new().prefix(".sv-").tempfile_in(folder)?;
     file.write_all(content)?;
     platform::copy_owner(file.as_file(), &metadata)?;
     file.as_file().set_permissions(metadata.permissions())?;
@@ -53,13 +56,43 @@ pub fn with_name(path: &Path, name: &[u8]) -> io::Result<PathBuf> {
 }
 
 /// Fails if there is something at `to`, even a dangling link, unless it
-/// is `from` itself in another case.
+/// is `from` itself in another case, or if nothing can be there.
 pub fn ensure_free(from: &Path, to: &Path) -> io::Result<()> {
-    if fs::symlink_metadata(to).is_ok() && !is_same_name(from, to) {
-        let message = format!("{} exists", to.display());
-        return Err(io::Error::new(ErrorKind::AlreadyExists, message));
+    match fs::symlink_metadata(to) {
+        Ok(_) if is_same_name(from, to) => Ok(()),
+        Ok(_) => Err(taken(to)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
     }
-    Ok(())
+}
+
+/// The error for a name that something else has.
+pub fn taken(name: &Path) -> io::Error {
+    let message = format!("{} exists", name.display());
+    io::Error::new(ErrorKind::AlreadyExists, message)
+}
+
+/// Tells what a series of renames would do, without doing it.
+#[derive(Debug, Default)]
+pub struct Rehearsal {
+    given_up: HashSet<PathBuf>,
+    taken: HashSet<PathBuf>,
+}
+
+impl Rehearsal {
+    /// Fails if [`rename`] would, after the renames before this one.
+    pub fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        if self.taken.contains(to) {
+            return Err(taken(to));
+        }
+        if !self.given_up.contains(to) {
+            ensure_free(from, to)?;
+        }
+        self.given_up.insert(from.to_path_buf());
+        self.given_up.remove(to);
+        self.taken.insert(to.to_path_buf());
+        Ok(())
+    }
 }
 
 fn is_same_name(a: &Path, b: &Path) -> bool {

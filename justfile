@@ -1,6 +1,18 @@
 test:
     cargo test --workspace
 
+# Also runs the slow tests, and tries many more random texts and trees.
+torture cases='5000':
+    PROPTEST_CASES={{cases}} cargo test --workspace --release -- --include-ignored
+
+# Measures the speed and compares it with the run before; name picks some, as in: just bench find/regex
+bench name='':
+    cargo bench -p replace --bench speed -- '{{name}}'
+
+# Shows where the time goes, as target/criterion/*/*/profile/flamegraph.svg.
+profile name='' seconds='5':
+    cargo bench -p replace --bench speed -- --profile-time {{seconds}} '{{name}}'
+
 build:
     cargo build --workspace --release
 

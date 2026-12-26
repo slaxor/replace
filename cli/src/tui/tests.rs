@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use clap::Parser;
 use ratatui::Terminal;
@@ -243,4 +244,35 @@ fn a_replacement_is_not_interrupted() {
     screen.review.wait();
     press_key(&mut screen, KeyCode::Esc);
     assert!(screen.is_closed());
+}
+
+/// However much there is to show, a key has to feel immediate.
+#[test]
+#[ignore = "slow, see just torture"]
+fn huge_results_stay_responsive() {
+    let line = "foo ".repeat(250_000);
+    let lines = "foo and more\n".repeat(80_000);
+    let dir = folder(&[("a line", &line), ("lines", &lines)]);
+    for i in 0..50_000 {
+        fs::write(dir.path().join(format!("x{i}")), "foo").expect("write");
+    }
+    let mut screen = screen(dir.path(), &["-m", "foo", "bar"]);
+    screen.review.wait();
+    let keys = [
+        ("first draw", KeyCode::F(1)),
+        ("end of a line", KeyCode::End),
+        ("next file", KeyCode::Down),
+        ("page down", KeyCode::PageDown),
+        ("small file", KeyCode::Down),
+        ("question", KeyCode::Enter),
+        ("answer", KeyCode::Char('n')),
+    ];
+    for (name, key) in keys {
+        let start = Instant::now();
+        press_key(&mut screen, key);
+        drawn(&mut screen, 200, 60);
+        let time = start.elapsed();
+        println!("{name:15} {time:.1?}");
+        assert!(time < Duration::from_secs(1), "{name}: {time:?}");
+    }
 }

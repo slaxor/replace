@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: just ci
+      - run: just torture
 
   # Every push builds the release, so that it is tried before a tag. A
   # version tag puts it on the Gitea release, and on GitHub's if the

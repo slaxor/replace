@@ -1,11 +1,14 @@
 //! Searching and replacing in the background.
 
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use replace::files;
 use replace::walk::walk;
 
 use crate::plan::{Item, Job, Outcome, carry_out, plan};
@@ -95,6 +98,16 @@ impl Reporter {
     }
 }
 
+/// `item`, with a problem if another one gets its new name.
+fn claim(names: &mut HashSet<PathBuf>, mut item: Item) -> Item {
+    if let (Some(to), None) = (&item.renamed, &item.problem)
+        && !names.insert(to.clone())
+    {
+        item.problem = Some(files::taken(to).to_string());
+    }
+    item
+}
+
 fn search(job: &Job, reporter: &Reporter, unwanted: &AtomicBool) {
     let replacer = match job.replacer() {
         Ok(replacer) => replacer,
@@ -106,6 +119,7 @@ fn search(job: &Job, reporter: &Reporter, unwanted: &AtomicBool) {
     };
     let mut items = Vec::new();
     let mut looked_at = 0;
+    let mut names = HashSet::new();
     let mut told = Instant::now();
     for entry in entries {
         if unwanted.load(Ordering::Relaxed) {
@@ -113,7 +127,7 @@ fn search(job: &Job, reporter: &Reporter, unwanted: &AtomicBool) {
         }
         looked_at += 1;
         items.extend(match entry {
-            Ok(entry) => plan(job, &replacer, &entry),
+            Ok(entry) => plan(job, &replacer, &entry).map(|item| claim(&mut names, item)),
             Err(error) => Some(Item::broken(&job.folder, error.to_string())),
         });
         if told.elapsed() > REPORT {
@@ -129,6 +143,7 @@ fn search(job: &Job, reporter: &Reporter, unwanted: &AtomicBool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::form::Choices;
     use crate::testing::folder;
 
     fn job(folder: &std::path::Path) -> Job {
@@ -148,6 +163,34 @@ mod tests {
             panic!("{news:?}");
         };
         assert_eq!((items.len(), *looked_at), (1, 3));
+    }
+
+    #[test]
+    fn only_one_item_gets_a_name() {
+        let dir = folder(&[("xfoo", ""), ("xfoofoo", ""), ("xbar", "")]);
+        let cases = [
+            ("foo", "bar", [true, false]),
+            ("foofoo|foo", "new", [false, true]),
+        ];
+        for (old, new, has_problem) in cases {
+            let choices = Choices {
+                regex: true,
+                rename: true,
+                ..Choices::default()
+            };
+            let job = Job {
+                old: old.into(),
+                new: new.into(),
+                choices,
+                ..job(dir.path())
+            };
+            let news = Work::search(job, || {}).all_news();
+            let [News::Found { items, .. }, News::Searched] = &news[..] else {
+                panic!("{news:?}");
+            };
+            let got: Vec<bool> = items.iter().map(|item| item.problem.is_some()).collect();
+            assert_eq!(got, has_problem, "{old}: {items:?}");
+        }
     }
 
     #[test]
