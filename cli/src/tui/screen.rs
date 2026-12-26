@@ -96,7 +96,7 @@ impl Screen {
             start: open(&env::current_dir().map_err(|error| error.to_string())?)?,
             folder,
             fields: texts.map(Input::new),
-            focus: Focus::Field(Field::Old),
+            focus: Focus::Field(first_to_fill_in(args)),
             choices: Choices {
                 matching: args.matching(),
                 regex: args.regex,
@@ -307,6 +307,14 @@ impl Screen {
 
 fn open(path: &Path) -> Result<PathBuf, String> {
     form::folder(path).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+/// The field to start in: New if it is all that is missing.
+fn first_to_fill_in(args: &Args) -> Field {
+    match !args.old.is_empty() && args.new.is_empty() {
+        true => Field::New,
+        false => Field::Old,
+    }
 }
 
 /// The matching after its `option` was given: that one, or none if it

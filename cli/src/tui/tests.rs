@@ -122,6 +122,21 @@ fn filling_in_the_form() {
 }
 
 #[test]
+fn starts_where_something_is_missing() {
+    let dir = folder(&[]);
+    let cases = [
+        (["", ""], Field::Old),
+        (["foo", ""], Field::New),
+        (["", "bar"], Field::Old),
+        (["foo", "bar"], Field::Old),
+    ];
+    for (options, want) in cases {
+        let screen = screen(dir.path(), &options);
+        assert_eq!(screen.focus, Focus::Field(want), "{options:?}");
+    }
+}
+
+#[test]
 fn tab_goes_around() {
     let dir = folder(&[]);
     let mut screen = screen(dir.path(), &["", ""]);
