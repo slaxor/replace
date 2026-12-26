@@ -1945,7 +1945,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "replace"
-version = "2.0.5"
+version = "2.1.0"
 dependencies = [
  "ignore",
  "regex",
@@ -1954,7 +1954,7 @@ dependencies = [
 
 [[package]]
 name = "replace-cli"
-version = "2.0.5"
+version = "2.1.0"
 dependencies = [
  "anstream",
  "anstyle",
@@ -1968,7 +1968,7 @@ dependencies = [
 
 [[package]]
 name = "replace-gui"
-version = "2.0.5"
+version = "2.1.0"
 dependencies = [
  "replace",
  "replace-review",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "replace-review"
-version = "2.0.5"
+version = "2.1.0"
 dependencies = [
  "dunce",
  "regex",
