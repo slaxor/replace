@@ -5,7 +5,7 @@ use std::path::Path;
 
 use replace::{Edit, preview};
 
-use crate::preview::render;
+use crate::preview::{render, shown};
 
 /// How changes get approved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,12 +66,12 @@ impl<R: BufRead, W: Write> Approval<R, W> {
         if self.mode != Mode::Confirm {
             return Ok(true);
         }
-        writeln!(self.output, "{} -> {}", from.display(), to.display())?;
+        writeln!(self.output, "{} -> {}", shown(from), shown(to))?;
         Ok(matches!(self.ask()?, Answer::Yes | Answer::All))
     }
 
     fn show(&mut self, path: &Path, text: &[u8], edits: Vec<Edit>) -> io::Result<Vec<Edit>> {
-        writeln!(self.output, "{}", path.display())?;
+        writeln!(self.output, "{}", shown(path))?;
         for change in preview::changes(text, &edits) {
             write!(self.output, "{}", render(&change))?;
         }
@@ -79,7 +79,7 @@ impl<R: BufRead, W: Write> Approval<R, W> {
     }
 
     fn ask_each(&mut self, path: &Path, text: &[u8], edits: Vec<Edit>) -> io::Result<Vec<Edit>> {
-        writeln!(self.output, "{}", path.display())?;
+        writeln!(self.output, "{}", shown(path))?;
         let mut approved = Vec::new();
         let mut edits = edits.into_iter();
         while let Some(edit) = edits.next() {

@@ -24,6 +24,18 @@ pub struct Change {
     pub after: Vec<Line>,
 }
 
+/// `text` with a dot for each character that could make it look like
+/// something else: those a terminal obeys, and those that turn around the
+/// direction of what follows. Tabs stay.
+pub fn visible(text: &str) -> String {
+    let deceives = |c: char| match c {
+        '\t' => false,
+        '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => true,
+        _ => c.is_control(),
+    };
+    text.replace(deceives, "·")
+}
+
 /// The changes `edits` make to `text`, one for each group of edits that
 /// share lines. The edits have to be in order.
 pub fn changes(text: &[u8], edits: &[Edit]) -> Vec<Change> {
@@ -123,6 +135,19 @@ mod tests {
             .iter()
             .map(|line| line.iter().map(piece).collect())
             .collect()
+    }
+
+    #[test]
+    fn deceptive_characters_become_visible() {
+        let cases = [
+            ("a\tß 🐝 👩\u{200d}🦰", "a\tß 🐝 👩\u{200d}🦰"),
+            ("\x1b[2K\rgone\x07", "·[2K·gone·"),
+            ("a\nb\u{85}c\x7f", "a·b·c·"),
+            ("ok\u{202e} } \u{2066}// no\u{2069}", "ok· } ·// no·"),
+        ];
+        for (text, want) in cases {
+            assert_eq!(visible(text), want, "{text:?}");
+        }
     }
 
     #[test]

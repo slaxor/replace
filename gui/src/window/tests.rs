@@ -7,7 +7,7 @@ use std::rc::Rc;
 use replace_review::State;
 use replace_review::form::Field;
 use replace_review::preview::Row;
-use replace_review::testing::{check_naughty_texts, folder};
+use replace_review::testing::{check_naughty_texts, folder, shows_control_characters};
 use tempfile::TempDir;
 use wimp::app::View;
 use wimp::canvas::{Canvas, Rect};
@@ -271,6 +271,7 @@ fn naughty_strings_can_be_typed_and_shown() {
         fill_in(&mut window, Field::Old, "foo");
         window.review.wait();
         for _ in 0..window.review.items().len() {
+            assert!(!shows_control_characters(&window.review), "{naughty:?}");
             window.draw(&mut Canvas::new(&mut pixels, 900, 600));
             press_key(&mut window, Key::Down);
         }

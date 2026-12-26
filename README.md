@@ -117,6 +117,22 @@ that differ only in case are the same file.
 The exit status is 0 if everything went well, even without a match, 1
 if some file failed and 2 for wrong arguments.
 
+### Input from outside
+
+`sv` never runs commands, and a new name cannot leave its folder. When a
+script passes on what somebody else typed:
+
+```sh
+sv --exclude="$pattern" -- "$old" "$new" "$folder"
+timeout 10 sv -E -- "$old" "$new" "$folder"
+```
+
+- `--` keeps OLD and NEW from being read as options.
+- With `-E`, some regular expressions take practically forever on some
+  texts. Without it, there is no such OLD.
+- While `sv` runs, nobody you do not trust should be able to change the
+  folder: they could swap a file for a link to one outside.
+
 ## Full screen
 
 `sv --tui [OLD] [NEW] [FOLDER]` shows a form with what the command line

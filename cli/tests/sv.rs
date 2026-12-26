@@ -195,3 +195,22 @@ fn regexes_change_contents_and_names() {
     let got = fs::read_to_string(dir.path().join("01-img.txt")).expect("the new name");
     assert_eq!(got, "kea-root\n");
 }
+
+#[test]
+fn text_that_is_not_utf8_stays_as_it_is() {
+    let dir = tree(&[]);
+    let file = dir.path().join("latin-1.txt");
+    fs::write(&file, b"gr\xfc\xdfe foo \xff").expect("write");
+    let output = sv(&dir, &["foo", "bar"], "");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(fs::read(&file).expect("read"), b"gr\xfc\xdfe bar \xff");
+}
+
+/// Looking at a change has to be safe, whoever wrote the file.
+#[test]
+fn a_preview_cannot_be_forged() {
+    let dir = tree(&[("foo", "foo\x1b[2K\rnothing\r\n")]);
+    let output = sv(&dir, &["-n", "foo", "bar"], "");
+    let shown = String::from_utf8(output.stdout).expect("UTF-8");
+    assert_eq!(shown, "./foo\n1- foo·[2K·nothing\n1+ bar·[2K·nothing\n");
+}

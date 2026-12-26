@@ -11,6 +11,7 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::process::ExitCode;
 
 use clap::{CommandFactory, Parser};
+use replace::preview::visible;
 use replace::walk::walk;
 use replace::{Replacer, apply};
 
@@ -54,7 +55,7 @@ fn run(args: &Args) -> Result<usize, Box<dyn Error>> {
 fn replace_full_screen(args: &Args) -> Result<usize, Box<dyn Error>> {
     let outcomes = tui::run(args)?;
     for problem in outcomes.iter().flat_map(|outcome| &outcome.problems) {
-        eprintln!("sv: {problem}");
+        eprintln!("sv: {}", visible(problem));
     }
     let totals: Totals = outcomes.iter().sum();
     eprintln!("{}", summary(&totals, false));

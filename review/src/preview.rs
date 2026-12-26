@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use replace::preview::{Line, changes};
+use replace::preview::{Line, changes, visible};
 use replace::{Replacer, files};
 
 use crate::plan::Item;
@@ -125,16 +125,28 @@ fn name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// `text` with tabs as spaces and other control characters as dots.
+/// `text` with tabs as spaces and deceptive characters as dots.
 pub fn printable(text: &str) -> String {
-    text.trim_end_matches('\r')
-        .replace('\t', "    ")
-        .replace(char::is_control, "·")
+    visible(text.trim_end_matches('\r')).replace('\t', "    ")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn control_characters_become_visible() {
+        let cases = [
+            ("plain ß 🐝", "plain ß 🐝"),
+            ("a\tb", "a    b"),
+            ("line end\r", "line end"),
+            ("\x1b[31mred\x07", "·[31mred·"),
+            ("a\rb\u{85}c\x7f", "a·b·c·"),
+        ];
+        for (text, want) in cases {
+            assert_eq!(printable(text), want, "{text:?}");
+        }
+    }
     use crate::form::Choices;
     use crate::plan::{Job, plan};
     use crate::testing::folder;

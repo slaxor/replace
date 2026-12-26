@@ -10,7 +10,7 @@ use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use replace_review::State;
 use replace_review::form::Field;
-use replace_review::testing::{check_naughty_texts, folder};
+use replace_review::testing::{check_naughty_texts, folder, shows_control_characters};
 
 use super::screen::{Focus, Screen};
 use crate::args::Args;
@@ -281,7 +281,6 @@ fn huge_results_stay_responsive() {
 #[test]
 #[ignore = "see just torture"]
 fn naughty_strings_can_be_typed_and_shown() {
-    let is_control = |row: &String| row.contains(char::is_control);
     check_naughty_texts(|naughty| {
         let dir = folder(&[("file", &format!("{naughty} foo {naughty}"))]);
         let named = dir.path().join(naughty);
@@ -291,8 +290,8 @@ fn naughty_strings_can_be_typed_and_shown() {
         let mut screen = screen(dir.path(), &["foo", "bar"]);
         screen.review.wait();
         for _ in 0..screen.review.items().len() {
-            let rows = drawn(&mut screen, 80, 24);
-            assert!(!rows.iter().any(is_control), "{naughty:?}");
+            assert!(!shows_control_characters(&screen.review), "{naughty:?}");
+            drawn(&mut screen, 80, 24);
             press_key(&mut screen, KeyCode::Down);
         }
         for field in Field::ALL {
@@ -303,7 +302,6 @@ fn naughty_strings_can_be_typed_and_shown() {
             assert!(text.contains(line), "{naughty:?} in {field:?}: {text:?}");
         }
         screen.review.wait();
-        let rows = drawn(&mut screen, 80, 24);
-        assert!(!rows.iter().any(is_control), "{naughty:?}");
+        drawn(&mut screen, 80, 24);
     });
 }

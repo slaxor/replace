@@ -1,7 +1,8 @@
 //! Changes as text for the terminal.
 
 use anstyle::{AnsiColor, Style};
-use replace::preview::{Change, Line};
+use replace::preview::{Change, Line, visible};
+use std::path::Path;
 
 const OLD: Style = AnsiColor::Red.on_default().bold();
 const NEW: Style = AnsiColor::Green.on_default().bold();
@@ -23,10 +24,15 @@ fn numbered(first: usize, sign: char, lines: &[Line], style: Style) -> String {
 fn styled(line: &Line, style: Style) -> String {
     line.iter()
         .map(|piece| match piece.changed {
-            true => format!("{style}{}{style:#}", piece.text),
-            false => piece.text.clone(),
+            true => format!("{style}{}{style:#}", visible(&piece.text)),
+            false => visible(piece.text.trim_end_matches('\r')),
         })
         .collect()
+}
+
+/// `path` on one line, whatever is in it.
+pub fn shown(path: &Path) -> String {
+    visible(&path.to_string_lossy())
 }
 
 #[cfg(test)]

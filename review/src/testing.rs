@@ -2,7 +2,10 @@
 
 use std::{env, fs, thread};
 
+use replace::preview::visible;
 use tempfile::TempDir;
+
+use crate::Review;
 
 /// A folder with files of the given names and contents.
 ///
@@ -86,6 +89,12 @@ pub fn check_naughty_texts(check: impl Fn(&str) + Sync) {
             scope.spawn(|| some.iter().for_each(|text| check(text)));
         }
     });
+}
+
+/// Whether the preview has characters that could deceive.
+pub fn shows_control_characters(review: &Review) -> bool {
+    let mut pieces = review.preview().iter().flat_map(|row| &row.pieces);
+    pieces.any(|(text, _)| visible(text) != *text)
 }
 
 #[cfg(test)]

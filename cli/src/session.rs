@@ -5,12 +5,14 @@ use std::io::{self, BufRead, Write};
 use std::iter::Sum;
 use std::path::Path;
 
+use replace::preview::visible;
 use replace::walk::Entry;
 use replace::{Edit, Replacer, apply, files};
 
 use replace_review::plan::Outcome;
 
 use crate::approval::Approval;
+use crate::preview::shown;
 
 /// What a run did.
 #[derive(Debug, Default)]
@@ -59,7 +61,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
 
     /// Reports `error` and counts it.
     pub fn fail(&mut self, error: impl Display) {
-        eprintln!("sv: {error}");
+        eprintln!("sv: {}", visible(&error.to_string()));
         self.totals.failures += 1;
     }
 
@@ -131,12 +133,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
             return self.fail_at(from, error);
         }
         self.totals.renamed += 1;
-        writeln!(
-            self.approval.output,
-            "{} -> {}",
-            from.display(),
-            to.display()
-        )
+        writeln!(self.approval.output, "{} -> {}", shown(from), shown(&to))
     }
 
     fn report_edits(&mut self, path: &Path, count: usize) -> io::Result<()> {
@@ -148,7 +145,7 @@ impl<R: BufRead, W: Write> Session<R, W> {
         if self.approval.is_dry_run() {
             return Ok(());
         }
-        writeln!(self.approval.output, "{}: {count}", path.display())
+        writeln!(self.approval.output, "{}: {count}", shown(path))
     }
 
     fn fail_at(&mut self, path: &Path, error: io::Error) -> io::Result<()> {
