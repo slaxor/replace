@@ -91,7 +91,10 @@ impl<R: BufRead, W: Write> Session<R, W> {
             Ok(None) => return Ok(()),
             Err(error) => return self.fail_at(path, error),
         };
-        let edits = self.replacer.edits(&content);
+        let edits = match self.replacer.edits(&content) {
+            Ok(edits) => edits,
+            Err(error) => return self.fail_at(path, error),
+        };
         if edits.is_empty() {
             return Ok(());
         }

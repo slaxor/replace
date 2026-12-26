@@ -67,6 +67,17 @@ pub fn variants(old: &str, new: &str) -> Variants {
     variants
 }
 
+/// `new` in the naming style of whatever is at `range`.
+pub fn in_style_of(text: &[u8], range: &Range<usize>, new: &str) -> String {
+    let found = String::from_utf8_lossy(&text[range.clone()]);
+    let name = Name::parse(&found);
+    match name.words() {
+        0 => new.to_owned(),
+        1 => word_variant(name.case(), new).at(text, range).to_owned(),
+        _ => Name::parse(new).render(name.case(), separator_of(&found)),
+    }
+}
+
 fn many_words(old: &Name, new: &Name) -> Variants {
     let mut variants = Variants::new();
     for case in Case::ALL {

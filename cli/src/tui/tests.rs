@@ -163,6 +163,22 @@ fn how_to_answer_always_shows() {
 }
 
 #[test]
+fn a_regex_with_groups() {
+    let dir = folder(&[("a.txt", "root@kea\n")]);
+    let mut screen = screen(dir.path(), &["-E", r"(\w+)@(", r"\2: \1"]);
+    screen.review.wait();
+    assert!(screen.review.message.is_some(), "not a regex yet");
+    write(&mut screen, r"\w+)");
+    screen.review.wait();
+    assert_eq!(screen.review.message, None);
+    let rows = drawn(&mut screen, 80, 24);
+    for want in ["[x] E Regex", "- root@kea", "+ kea: root"] {
+        let found = rows.iter().any(|row| row.contains(want));
+        assert!(found, "{want:?} in\n{}", rows.join("\n"));
+    }
+}
+
+#[test]
 fn typing_a_folder() {
     let dir = folder(&[("sub/a.txt", "foo"), ("b.txt", "foo")]);
     let mut screen = screen(dir.path(), &["foo", "bar"]);
@@ -188,7 +204,8 @@ fn shows_the_form_the_files_and_the_lines() {
     let shown = [
         "Old       foo",
         "New       bar",
-        "[ ] s Every naming style",
+        "[ ] s All naming styles",
+        "[ ] E Regex",
         "[x] m Rename files and folders too",
         "a.txt                         1│",
         "foo.txt → bar.txt",

@@ -23,8 +23,12 @@ pub struct Job {
 }
 
 impl Job {
-    pub fn replacer(&self) -> Result<Replacer, regex::Error> {
-        Replacer::new(&self.old, &self.new, self.choices.matching, &self.except)
+    pub fn replacer(&self) -> io::Result<Replacer> {
+        let new = match self.choices.regex {
+            true => Replacer::with_regex,
+            false => Replacer::new,
+        };
+        new(&self.old, &self.new, self.choices.matching, &self.except)
     }
 
     pub fn filter(&self) -> Filter {
@@ -107,7 +111,7 @@ fn examine(job: &Job, replacer: &Replacer, item: &mut Item) -> io::Result<()> {
     if item.is_file
         && let Some(content) = files::read_text(&item.path)?
     {
-        item.replacements = replacer.edits(&content).len();
+        item.replacements = replacer.edits(&content)?.len();
         item.fingerprint = fingerprint(&content);
     }
     if item.replacements > 0 {
@@ -125,7 +129,7 @@ fn examine(job: &Job, replacer: &Replacer, item: &mut Item) -> io::Result<()> {
 /// Does what `items` say, which have to list folders before what is in
 /// them. Items with a problem are left alone, and so are files that
 /// changed since they were planned.
-pub fn carry_out(job: &Job, items: &[Item]) -> Result<Outcome, regex::Error> {
+pub fn carry_out(job: &Job, items: &[Item]) -> io::Result<Outcome> {
     let replacer = job.replacer()?;
     let items: Vec<&Item> = items.iter().filter(|i| i.problem.is_none()).collect();
     let mut outcome = Outcome::default();
@@ -153,7 +157,7 @@ fn replace_in(replacer: &Replacer, item: &Item) -> io::Result<()> {
     if fingerprint(&content) != item.fingerprint {
         return Err(io::Error::other("changed since the preview, left alone"));
     }
-    files::write(&item.path, &apply(&content, &replacer.edits(&content)))
+    files::write(&item.path, &apply(&content, &replacer.edits(&content)?))
 }
 
 fn problem(job: &Job, path: &Path, error: &io::Error) -> String {
@@ -188,7 +192,7 @@ mod tests {
             choices: Choices {
                 matching: Matching::Subvert,
                 rename: true,
-                gitignore: false,
+                ..Choices::default()
             },
             ..Job::default()
         }

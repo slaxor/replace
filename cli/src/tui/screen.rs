@@ -22,6 +22,7 @@ pub const MATCHINGS: [(char, Matching); 3] = [
     ('i', Matching::IgnoreCase),
     ('S', Matching::SmartCase),
 ];
+pub const REGEX: char = 'E';
 pub const RENAME: char = 'm';
 pub const GITIGNORE: char = 'g';
 
@@ -98,6 +99,7 @@ impl Screen {
             focus: Focus::Field(Field::Old),
             choices: Choices {
                 matching: args.matching(),
+                regex: args.regex,
                 rename: args.rename,
                 gitignore: args.gitignore,
             },
@@ -190,6 +192,7 @@ impl Screen {
         self.change(|screen| {
             let choices = &mut screen.choices;
             match option {
+                REGEX => choices.regex = !choices.regex,
                 RENAME => choices.rename = !choices.rename,
                 GITIGNORE => choices.gitignore = !choices.gitignore,
                 _ => choices.matching = flipped(choices.matching, option),

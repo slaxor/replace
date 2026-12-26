@@ -39,16 +39,43 @@ directory and `-` filters standard input, as in `:%!sv -s foo bar -`.
 | `-s`, `--subvert`         | every naming style, each replaced in its own    |
 | `-i`, `--ignore-case`     | ignore case                                     |
 | `-S`, `--smart-case`      | ignore case unless OLD contains a capital       |
+| `-E`, `--regex`           | OLD is a regular expression, see below          |
 | `-m`, `--rename`          | names of files and directories too              |
 | `-c`, `--confirm`         | ask before each change                          |
 | `-n`, `--dry-run`         | show the changes without making them            |
-| `-t`, `--tui`             | look at everything full screen first, see below  |
+| `-t`, `--tui`             | look at everything full screen first, see below |
 | `-g`, `--gitignore`       | leave out what git ignores                      |
 | `-x`, `--exclude PATTERN` | leave out files, in `.gitignore` syntax         |
 | `-X`, `--exclude-from FILE` | read such patterns from a file                |
 | `-e`, `--except TEXT`     | leave this text alone, exactly as given         |
 
 `-x`, `-X` and `-e` can be given several times. `sv --help` has examples.
+
+### Regular expressions
+
+With `-E`, OLD is a regular expression and `\1` in NEW is what its first
+group matched:
+
+```sh
+sv -E '(\w+)@(\w+)' '\2: \1'        # root@kea to kea: root
+sv -E '\b(\w+) \1\b' '\1'          # the the to the
+sv -Em '^img_(\d+)' 'photo-\1'      # rename img_01.jpg to photo-01.jpg
+sv -E '[ \t]+$' ''                  # no spaces at the ends of lines
+```
+
+- NEW: `\1` to `\9` are the groups, `\0` is the whole match, `\n` a
+  newline, `\t` a tab and `\\` a backslash.
+- OLD: the syntax is that of
+  [fancy-regex](https://docs.rs/fancy-regex/latest/fancy_regex/#syntax),
+  with `\1` for a group that repeats and look-around such as `foo(?!bar)`.
+  `^` and `$` are the ends of a line, or of a name with `-m`. `.` stops at
+  the end of a line, but `\s` and `[^a]` do not:
+  `\s+$` takes blank lines with it, `[ \t]+$` does not.
+- `-i` and `-S` work as usual.
+- With `-s`, a `_`, `-` or space in OLD stands for the step to the next
+  word in any style, and NEW, without groups, takes on the style found:
+  `sv -Es 'get_(user|group)' load_all` turns `getUser` into `loadAll` and
+  `GET_GROUP` into `LOAD_ALL`.
 
 ### Naming styles
 
@@ -100,7 +127,7 @@ the selected one before and after:
 Folder    /home/me/src/project
 Old       ReplaceGui                     New       FancyWindow
 Leave out vendor/                        Keep
-Options   [x] s Every naming style  [ ] i Any case  [ ] S Smart case
+Options   [x] s All naming styles  [ ] i Any case  [ ] S Smart case  [ ] E Regex
           [x] m Rename files and folders too  [ ] g Leave out what git ignores
 ────────────────────────────────────────────────────────────────────────────────
 cmd/replace-gui → fancy-window │/home/me/src/project/cmd/replace-gui/main.go

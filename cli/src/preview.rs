@@ -38,7 +38,7 @@ mod tests {
     fn numbers_and_signs_the_lines() {
         let replacer = Replacer::new("foo", "X", Matching::Exact, &[]).expect("a pattern");
         let text = b"a\nfoo b foo\n";
-        let shown: String = preview::changes(text, &replacer.edits(text))
+        let shown: String = preview::changes(text, &replacer.edits(text).expect("edits"))
             .iter()
             .map(render)
             .collect();

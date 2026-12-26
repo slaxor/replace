@@ -54,10 +54,11 @@ impl Field {
 /// The ways to match, with what they are called here.
 pub const MATCHINGS: [(Matching, &str); 4] = [
     (Matching::Exact, "Exactly"),
-    (Matching::Subvert, "Every naming style"),
+    (Matching::Subvert, "All naming styles"),
     (Matching::IgnoreCase, "Any case"),
     (Matching::SmartCase, "Smart case"),
 ];
+pub const REGEX: &str = "Regex";
 pub const RENAME: &str = "Rename files and folders too";
 pub const GITIGNORE: &str = "Leave out what git ignores";
 
@@ -65,9 +66,23 @@ pub const GITIGNORE: &str = "Leave out what git ignores";
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Choices {
     pub matching: Matching,
+    /// The old text is a regular expression.
+    pub regex: bool,
     /// Replace in the names of files and folders too.
     pub rename: bool,
     pub gitignore: bool,
+}
+
+/// What a field is for if the old text is a regular expression, None if
+/// that makes no difference.
+pub fn regex_help(field: Field) -> Option<&'static str> {
+    match field {
+        Field::Old => {
+            Some(r"A regular expression: ^ and $ are the ends of a line, \1 a group again")
+        }
+        Field::New => Some(r"What to put in its place: \1 is the first group, \0 all of it"),
+        _ => None,
+    }
 }
 
 /// The job for `folder` with the text of each field.

@@ -6,6 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+fancy-regex = "0.22.0"
 ignore = "0.4.35"
-regex = "1.13.2"
 tempfile = "3.27.0"

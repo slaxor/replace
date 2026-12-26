@@ -6,15 +6,29 @@
 //!
 //! let replacer = Replacer::new("FooBar", "BarFoo", Matching::Subvert, &[])?;
 //! let text = b"foo-bar FOO_BAR fooBar";
-//! assert_eq!(apply(text, &replacer.edits(text)), b"bar-foo BAR_FOO barFoo");
-//! # Ok::<(), regex::Error>(())
+//! assert_eq!(apply(text, &replacer.edits(text)?), b"bar-foo BAR_FOO barFoo");
+//! # Ok::<(), std::io::Error>(())
+//! ```
+//!
+//! With a regular expression, `\1` in the new text is what the first
+//! group matched:
+//!
+//! ```
+//! use replace::{Matching, Replacer, apply};
+//!
+//! let replacer = Replacer::with_regex(r"(\w+)@(\w+)", r"\2: \1", Matching::Exact, &[])?;
+//! let text = b"root@kea";
+//! assert_eq!(apply(text, &replacer.edits(text)?), b"kea: root");
+//! # Ok::<(), std::io::Error>(())
 //! ```
 
 pub mod files;
 mod name;
+mod pattern;
 mod platform;
 pub mod preview;
 mod replacer;
+mod template;
 mod variants;
 pub mod walk;
 

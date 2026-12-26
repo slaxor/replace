@@ -155,7 +155,11 @@ mod tests {
         for (answers, want, quit) in cases {
             let mut approval = Approval::new(Mode::Confirm, answers.as_bytes(), Vec::new());
             let approved = approval
-                .edits(Path::new("file"), text, replacer.edits(text))
+                .edits(
+                    Path::new("file"),
+                    text,
+                    replacer.edits(text).expect("edits"),
+                )
                 .expect("answers");
             assert_eq!(apply(text, &approved), want.as_bytes(), "{answers:?}");
             assert_eq!(approval.has_quit(), quit, "{answers:?}");

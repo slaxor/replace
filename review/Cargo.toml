@@ -10,7 +10,6 @@ testing = ["dep:tempfile"]
 
 [dependencies]
 dunce = "1.0.5"
-regex = "1.13.2"
 replace = { path = "../lib" }
 tempfile = { version = "3.27.0", optional = true }
 

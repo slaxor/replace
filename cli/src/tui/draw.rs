@@ -11,7 +11,7 @@ use replace_review::plan::Item;
 use replace_review::preview::{Ink, Row, Side, printable};
 use replace_review::text::wrap;
 
-use super::screen::{Focus, GITIGNORE, MATCHINGS, RENAME, Screen};
+use super::screen::{Focus, GITIGNORE, MATCHINGS, REGEX, RENAME, Screen};
 
 /// The width of the names of the fields.
 const NAMES: u16 = 10;
@@ -89,6 +89,7 @@ impl Screen {
                 focused,
             ));
         }
+        first.extend(switch(REGEX, form::REGEX, self.choices.regex, focused));
         let mut second = vec![Span::raw(" ".repeat(usize::from(NAMES)))];
         second.extend(switch(RENAME, form::RENAME, self.choices.rename, focused));
         second.extend(switch(
@@ -182,7 +183,7 @@ impl Screen {
     fn help(&self) -> Line<'static> {
         match self.question {
             Some(_) => Line::from("y: yes, any other key: no").yellow().bold(),
-            None => Line::styled(purpose(self.focus), FAINT),
+            None => Line::styled(purpose(self.focus, self.choices.regex), FAINT),
         }
     }
 
@@ -196,10 +197,13 @@ impl Screen {
 }
 
 /// What to do where the focus is.
-fn purpose(focus: Focus) -> &'static str {
+fn purpose(focus: Focus, regex: bool) -> &'static str {
     let Focus::Field(field) = focus else {
         return "Press the letter of an option to switch it on or off";
     };
+    if let (true, Some(help)) = (regex, form::regex_help(field)) {
+        return help;
+    }
     match field {
         Field::Folder => "Another folder: type it, then Enter",
         Field::Old => "The text to replace",

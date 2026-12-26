@@ -1,7 +1,7 @@
 //! Drawing the window.
 
 use replace_review::State;
-use replace_review::form::{Field, GITIGNORE, MATCHINGS, RENAME};
+use replace_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, regex_help};
 use replace_review::label::Label;
 use replace_review::plan::Item;
 use replace_review::preview::{Ink, Side};
@@ -64,6 +64,7 @@ impl Window {
             });
         }
         let ticks = [
+            (places.regex, REGEX, self.choices.regex),
             (places.rename, RENAME, self.choices.rename),
             (places.gitignore, GITIGNORE, self.choices.gitignore),
         ];
@@ -188,7 +189,9 @@ impl Window {
             None => (self.review.status(), BLACK),
         };
         self.paint_text(canvas, line(0), &status, ink);
-        self.paint_text(canvas, line(1), help(self.focus), GREY5);
+        let regex_help = self.choices.regex.then(|| regex_help(self.focus)).flatten();
+        let help = regex_help.unwrap_or_else(|| help(self.focus));
+        self.paint_text(canvas, line(1), help, GREY5);
     }
 
     /// The rows of `total` that show in `pane`, with where they are.

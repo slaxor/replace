@@ -185,3 +185,13 @@ fn failures_do_not_stop_the_rest() {
         assert_eq!(taken, "taken", "{args:?}");
     }
 }
+
+#[test]
+fn regexes_change_contents_and_names() {
+    let dir = tree(&[("img_01.txt", "root@kea\n")]);
+    let args = ["-Em", r"^(\w+)[@_](\w+)", r"\2-\1"];
+    let output = sv(&dir, &args, "");
+    assert!(output.status.success(), "{output:?}");
+    let got = fs::read_to_string(dir.path().join("01-img.txt")).expect("the new name");
+    assert_eq!(got, "kea-root\n");
+}

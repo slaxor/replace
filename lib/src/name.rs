@@ -61,6 +61,21 @@ impl<'a> Name<'a> {
         self.words.len()
     }
 
+    /// How its words are capitalized, going by the first two.
+    pub fn case(&self) -> Case {
+        let is_title = |word: &&str| word.starts_with(char::is_uppercase);
+        let is_upper = |word: &str| is_title(&word) && !word.contains(char::is_lowercase);
+        let first = self.words.first().is_some_and(is_title);
+        let second = self.words.get(1).map(is_title);
+        match (first, second) {
+            (true, _) if self.words.iter().all(|word| is_upper(word)) => Case::Upper,
+            (true, Some(false)) => Case::Sentence,
+            (true, _) => Case::Title,
+            (false, Some(true)) => Case::Camel,
+            (false, _) => Case::Lower,
+        }
+    }
+
     pub fn render(&self, case: Case, separator: &str) -> String {
         let words: Vec<String> = self
             .words
@@ -169,6 +184,26 @@ mod tests {
         for (name, case, separator, want) in cases {
             let got = Name::parse(name).render(case, separator);
             assert_eq!(got, want, "{name} {case:?} {separator:?}");
+        }
+    }
+
+    #[test]
+    fn recognizes_the_case() {
+        let cases = [
+            ("foo_bar", Case::Lower),
+            ("foo", Case::Lower),
+            ("FooBar", Case::Title),
+            ("Foo", Case::Title),
+            ("FOO_BAR_2", Case::Title),
+            ("FOO_BAR", Case::Upper),
+            ("FOO", Case::Upper),
+            ("HTTPServer", Case::Title),
+            ("fooBar", Case::Camel),
+            ("Foo bar", Case::Sentence),
+            ("", Case::Lower),
+        ];
+        for (name, want) in cases {
+            assert_eq!(Name::parse(name).case(), want, "{name}");
         }
     }
 

@@ -1,10 +1,11 @@
 //! The command line.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use clap::{ArgGroup, Parser};
-use replace::Matching;
 use replace::walk::Filter;
+use replace::{Matching, Replacer};
 
 const EXAMPLES: &str = "\
 Examples:
@@ -13,6 +14,7 @@ Examples:
   sv -smg foo_bar bar_foo            rename files too, honor .gitignore
   sv -sc -e 'Foo Bar' FooBar BarFoo  ask each time, leave \"Foo Bar\" alone
   sv -x '*.lock' -x vendor/ foo bar  leave out files and directories
+  sv -E '(\\w+)@(\\w+)' '\\2: \\1'       swap what the groups matched
   sv -s foo bar - < in > out         filter standard input
   sv -t -s FooBar BarFoo src         look at every change first, full screen
   sv -- --old --new                  text starting with a dash";
@@ -28,7 +30,7 @@ sv [OPTIONS] <OLD> <NEW> [PATHS]...
 #[command(name = "sv", version, after_help = EXAMPLES, override_usage = USAGE)]
 #[command(group = ArgGroup::new("matching"))]
 pub struct Args {
-    /// Text to replace, not a regular expression
+    /// Text to replace
     #[arg(
         required_unless_present = "tui",
         default_value = "",
@@ -59,6 +61,10 @@ pub struct Args {
     /// Ignore case unless OLD contains a capital
     #[arg(short = 'S', long, group = "matching")]
     pub smart_case: bool,
+
+    /// OLD is a regular expression, and \1 in NEW what its first group matched
+    #[arg(short = 'E', long)]
+    pub regex: bool,
 
     /// Replace in the names of files and directories too
     #[arg(short = 'm', long)]
@@ -105,6 +111,14 @@ impl Args {
             } => Matching::SmartCase,
             _ => Matching::Exact,
         }
+    }
+
+    pub fn replacer(&self) -> io::Result<Replacer> {
+        let new = match self.regex {
+            true => Replacer::with_regex,
+            false => Replacer::new,
+        };
+        new(&self.old, &self.new, self.matching(), &self.except)
     }
 
     pub fn filter(&self) -> Filter {

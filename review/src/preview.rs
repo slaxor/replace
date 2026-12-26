@@ -76,11 +76,13 @@ pub fn rows(replacer: &Replacer, item: &Item) -> Vec<Row> {
 }
 
 fn content(replacer: &Replacer, path: &Path) -> Vec<Row> {
-    let text = match files::read_text(path) {
-        Ok(text) => text.unwrap_or_default(),
+    let read = files::read_text(path).map(Option::unwrap_or_default);
+    let changes = read.and_then(|text| Ok(changes(&text, &replacer.edits(&text)?)));
+    let changes = match changes {
+        Ok(changes) => changes,
         Err(error) => return vec![Row::plain(&error.to_string(), Ink::Problem)],
     };
-    changes(&text, &replacer.edits(&text))
+    changes
         .iter()
         .flat_map(|change| {
             let before = numbered(change.number, Side::Before, &change.before);

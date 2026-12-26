@@ -41,7 +41,7 @@ fn run(args: &Args) -> Result<usize, Box<dyn Error>> {
     if args.tui {
         return replace_full_screen(args);
     }
-    let replacer = Replacer::new(&args.old, &args.new, args.matching(), &args.except)?;
+    let replacer = args.replacer()?;
     if args.reads_stdin() {
         filter_stdin(&replacer)?;
         return Ok(0);
@@ -64,7 +64,7 @@ fn replace_full_screen(args: &Args) -> Result<usize, Box<dyn Error>> {
 fn filter_stdin(replacer: &Replacer) -> io::Result<()> {
     let mut text = Vec::new();
     io::stdin().read_to_end(&mut text)?;
-    io::stdout().write_all(&apply(&text, &replacer.edits(&text)))
+    io::stdout().write_all(&apply(&text, &replacer.edits(&text)?))
 }
 
 fn replace_in_files(args: &Args, replacer: Replacer) -> Result<Totals, Box<dyn Error>> {

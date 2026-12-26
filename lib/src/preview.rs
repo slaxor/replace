@@ -137,7 +137,10 @@ mod tests {
         ];
         for (old, new, text, want) in cases {
             let replacer = Replacer::new(old, new, Matching::Exact, &[]).expect("a pattern");
-            let changes = changes(text.as_bytes(), &replacer.edits(text.as_bytes()));
+            let changes = changes(
+                text.as_bytes(),
+                &replacer.edits(text.as_bytes()).expect("edits"),
+            );
             assert_eq!(changes.len(), want.len(), "{text:?}");
             for (change, (number, before, after)) in changes.iter().zip(want) {
                 assert_eq!(change.number, *number, "{text:?}");
