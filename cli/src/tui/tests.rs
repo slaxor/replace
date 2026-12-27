@@ -236,6 +236,78 @@ fn typing_a_folder() {
 }
 
 #[test]
+fn keys_in_the_folder_field() {
+    use KeyCode::{BackTab, Backspace, Char, Down, Enter, Left, Tab, Up};
+    let dir = folder(&[
+        ("cli/src/tui/a", ""),
+        ("cli/tests/a", ""),
+        ("gui/src/a", ""),
+    ]);
+    let root = dir.path().canonicalize().expect("a folder");
+    let [slash, t, u, x] = ['/', 't', 'u', 'x'].map(Char);
+    let folder = Focus::Field(Field::Folder);
+    let next = Focus::Field(Field::Old);
+    let cases: [(&[KeyCode], &str, &str, Focus); 18] = [
+        (&[Backspace], "", "", folder),
+        (&[Left, Backspace], "/ci", "/cli", folder),
+        (&[t], "/cli/t", "/cli", folder),
+        (&[slash, t], "/cli/t", "/cli", folder),
+        (&[t, Backspace], "/cli/", "/cli", folder),
+        (&[t, Backspace, Backspace], "/cli", "/cli", folder),
+        (&[Down, Enter], "", "", folder),
+        (&[Down, Down, Enter], "/cli/src", "/cli/src", folder),
+        (&[Down, Down, Up, Enter], "", "", folder),
+        (&[Down, Down, Tab], "/cli/src", "/cli/src", next),
+        (&[t, u, Enter], "/cli/src/tui", "/cli/src/tui", folder),
+        (&[t, u, Tab], "/cli/src/tui", "/cli/src/tui", next),
+        (
+            &[t, u, BackTab],
+            "/cli/src/tui",
+            "/cli/src/tui",
+            Focus::Switches,
+        ),
+        (&[slash, Tab], "/cli", "/cli", next),
+        (&[slash, Down, Enter], "/cli/src", "/cli/src", folder),
+        (&[Backspace, u, Down, Enter], "/gui/src", "/gui/src", folder),
+        (&[x, x, Enter], "/cli/xx", "/cli", folder),
+        (&[x, x, Tab], "/cli/xx", "/cli", folder),
+    ];
+    for (keys, shown, searched, focus) in cases {
+        let mut screen = screen(&root.join("cli"), &["foo", "bar"]);
+        press_key(&mut screen, BackTab);
+        for key in keys {
+            press_key(&mut screen, *key);
+        }
+        let inside = |path: &str| format!("{}{path}", root.display());
+        let field = screen.fields[Field::Folder as usize].value();
+        assert_eq!(field, inside(shown), "{keys:?}");
+        assert_eq!(screen.folder, Path::new(&inside(searched)), "{keys:?}");
+        assert_eq!(screen.focus, focus, "{keys:?}");
+    }
+}
+
+#[test]
+fn folders_take_the_place_of_the_files() {
+    let dir = folder(&[("sub/a.txt", "foo"), ("other/x", "")]);
+    let mut screen = screen(dir.path(), &["foo", "bar"]);
+    screen.review.wait();
+    let listed = |screen: &mut Screen| {
+        let rows = drawn(screen, 80, 24);
+        let list = rows[6..].iter().map_while(|row| row.split_once('│'));
+        let names = list.filter_map(|(left, _)| left.split_whitespace().next());
+        names.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(listed(&mut screen), ["sub/a.txt"]);
+    press_key(&mut screen, KeyCode::BackTab);
+    assert_eq!(listed(&mut screen), ["^", "other", "sub"]);
+    write(&mut screen, "s");
+    assert_eq!(listed(&mut screen), ["sub"]);
+    press_key(&mut screen, KeyCode::Tab);
+    screen.review.wait();
+    assert_eq!(listed(&mut screen), ["a.txt"]);
+}
+
+#[test]
 fn shows_the_form_the_files_and_the_lines() {
     let dir = folder(&[("a.txt", "one\nfoo\n"), ("foo.txt", "")]);
     let mut screen = screen(dir.path(), &["-m", "foo", "bar"]);

@@ -5,7 +5,7 @@ use std::fs;
 use std::rc::Rc;
 
 use subvert_review::State;
-use subvert_review::form::Field;
+use subvert_review::form::{self, Field};
 use subvert_review::preview::Row;
 use subvert_review::testing::{check_naughty_texts, folder, shows_control_characters};
 use tempfile::TempDir;
@@ -15,7 +15,7 @@ use wimp::clipboard::Memory;
 use wimp::input::{Button, Input};
 use wimp::keymap::{Key, Stroke};
 
-use super::{Action, Window};
+use super::{Action, List, Window};
 use crate::layout::row_height;
 
 fn window(dir: &TempDir) -> Window {
@@ -126,6 +126,54 @@ fn typing_a_folder() {
     });
     press_key(&mut window, Key::Return);
     assert_eq!(names(&window), ["^", "inner.txt"]);
+}
+
+#[test]
+fn picking_a_folder_in_the_list() {
+    let dir = folder(&[("sub/deep/a.txt", "foo"), ("other/x", ""), ("b.txt", "foo")]);
+    let mut window = window(&dir);
+    let listed = |window: &Window| match window.list() {
+        List::Folders => window.picker.names().to_vec(),
+        _ => names(window).into_iter().map(str::to_owned).collect(),
+    };
+    assert_eq!(listed(&window), ["^", "other", "sub", "b.txt"]);
+    fill_in(&mut window, Field::Old, "foo");
+    window.review.wait();
+    assert_eq!(window.list(), List::Items);
+
+    let places = window.places();
+    click(&mut window, places.fields[Field::Folder as usize]);
+    assert_eq!(listed(&window), ["^", "other", "sub"]);
+    click_row(&mut window, 2);
+    assert_eq!(listed(&window), ["^", "deep"]);
+    press_key(&mut window, Key::End);
+    press_key(&mut window, Key::Backspace);
+    assert_eq!(listed(&window), ["^", "other", "sub"]);
+    window.handle(Input::Char('d'));
+    window.handle(Input::Char('p'));
+    assert_eq!(listed(&window), ["sub/deep"]);
+    click(&mut window, places.fields[Field::New as usize]);
+    window.review.wait();
+    assert_eq!(
+        window.folder,
+        form::folder(dir.path()).expect("it").join("sub/deep")
+    );
+    assert_eq!(
+        (window.list(), window.review.items().len()),
+        (List::Items, 1)
+    );
+}
+
+#[test]
+fn a_folder_that_does_not_exist_keeps_the_focus() {
+    let dir = folder(&[("sub/x", "")]);
+    let mut window = window(&dir);
+    fill_in(&mut window, Field::Folder, "zzz");
+    for key in [Key::Tab, Key::Return] {
+        press_key(&mut window, key);
+        assert_eq!(window.focus, Field::Folder, "{key:?}");
+        assert!(window.review.message.is_some(), "{key:?}");
+    }
 }
 
 #[test]

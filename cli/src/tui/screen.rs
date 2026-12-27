@@ -1,10 +1,11 @@
 //! What is on the screen, and what keys do to it.
 
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::{Path, PathBuf, is_separator};
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use subvert::Matching;
+use subvert_review::folders::{Picker, is_typing, ready_for_name};
 use subvert_review::form::{self, Choices, Field};
 use subvert_review::plan::{Job, Outcome};
 use subvert_review::{Review, State};
@@ -62,6 +63,8 @@ pub struct Screen {
     pub(super) focus: Focus,
     pub(super) choices: Choices,
     pub(super) review: Review,
+    /// What the list shows while Folder has the focus.
+    pub(super) picker: Picker,
     /// What the user is being asked.
     pub(super) question: Option<String>,
     outcomes: Vec<Outcome>,
@@ -106,6 +109,7 @@ impl Screen {
                 gitignore: args.gitignore,
             },
             review: Review::new(|| {}),
+            picker: Picker::default(),
             question: None,
             outcomes: Vec::new(),
             closed: false,
@@ -146,6 +150,15 @@ impl Screen {
             Event::Paste(text) => self.paste(text),
             _ => {}
         }
+        if self.is_picking() {
+            let typed = self.fields[Field::Folder as usize].value();
+            self.picker.look(&self.folder, typed);
+        }
+    }
+
+    /// Whether the user is about to choose another folder.
+    pub(super) fn is_picking(&self) -> bool {
+        self.focus == Focus::Field(Field::Folder)
     }
 
     fn key(&mut self, key: KeyEvent) {
@@ -161,16 +174,20 @@ impl Screen {
             KeyCode::Esc => self.close(),
             KeyCode::Char('c') if ctrl => self.close(),
             KeyCode::Char('r') if ctrl => self.enter(&self.folder.clone()),
-            KeyCode::Tab => self.focus = self.focus.next(),
-            KeyCode::BackTab => self.focus = self.focus.previous(),
+            KeyCode::Tab => self.leave(self.focus.next()),
+            KeyCode::BackTab => self.leave(self.focus.previous()),
             KeyCode::Enter => self.accept(),
+            KeyCode::Up if self.is_picking() => self.picker.step(-1),
+            KeyCode::Down if self.is_picking() => self.picker.step(1),
             KeyCode::Up => self.step(-1),
             KeyCode::Down => self.step(1),
+            KeyCode::Backspace if self.is_after_folder() => self.go_up(),
             KeyCode::PageUp => self.down = self.down.saturating_sub(self.page.max(1)),
             KeyCode::PageDown => self.down += self.page.max(1),
             KeyCode::Left if shift => self.across = self.across.saturating_sub(STEP),
             KeyCode::Right if shift => self.across += STEP,
             KeyCode::Char(option) if self.focus == Focus::Switches => self.switch(option),
+            KeyCode::Char(c) if !ctrl && self.is_after_folder() => self.type_in_folder(c),
             _ => self.edit(|field| {
                 field.handle_event(&Event::Key(key));
             }),
@@ -261,14 +278,64 @@ impl Screen {
         self.across = 0;
     }
 
-    /// Goes to the folder typed, or asks whether to replace.
+    fn is_typing_folder(&self) -> bool {
+        is_typing(&self.folder, self.text(Field::Folder))
+    }
+
+    /// Whether the cursor is right after the current folder.
+    fn is_after_folder(&self) -> bool {
+        let input = &self.fields[Field::Folder as usize];
+        let at_end = input.cursor() == input.value().chars().count();
+        self.is_picking() && !self.is_typing_folder() && at_end
+    }
+
+    fn go_up(&mut self) {
+        let parent = self.folder.parent().map(Path::to_path_buf);
+        if let Some(parent) = parent {
+            self.enter(&parent);
+        }
+    }
+
+    /// Starts to type the path of a folder in the current one.
+    fn type_in_folder(&mut self, c: char) {
+        if self.refuses() {
+            return;
+        }
+        let mut text = ready_for_name(&self.folder);
+        if !is_separator(c) {
+            text.push(c);
+        }
+        self.fields[Field::Folder as usize] = text.into();
+    }
+
+    /// Goes to the folder picked, or else the one typed.
+    fn enter_picked(&mut self) {
+        let typed = || PathBuf::from(self.text(Field::Folder));
+        self.enter(&self.picker.picked().unwrap_or_else(typed));
+    }
+
+    /// Whether the user chose another folder, by typing or in the list.
+    fn has_picked(&self) -> bool {
+        self.is_picking() && (self.is_typing_folder() || self.picker.selected().is_some())
+    }
+
+    /// Moves on to `focus`, unless a folder is typed that does not exist.
+    fn leave(&mut self, focus: Focus) {
+        if self.has_picked() {
+            self.enter_picked();
+        }
+        if !self.is_typing_folder() {
+            self.focus = focus;
+        }
+    }
+
+    /// Goes to another folder, or asks whether to replace.
     fn accept(&mut self) {
         if self.refuses() {
             return;
         }
-        let typed = PathBuf::from(self.text(Field::Folder));
-        if self.focus == Focus::Field(Field::Folder) && typed != self.folder {
-            return self.enter(&typed);
+        if self.has_picked() {
+            return self.enter_picked();
         }
         match self.review.question() {
             Ok(question) => self.question = Some(question),
@@ -284,6 +351,7 @@ impl Screen {
             Ok(folder) => {
                 self.fields[Field::Folder as usize] = folder.to_string_lossy().into_owned().into();
                 self.folder = folder;
+                self.picker = Picker::default();
                 self.search();
             }
             Err(problem) => self.review.message = Some(problem),

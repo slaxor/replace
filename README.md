@@ -174,13 +174,24 @@ cmd/subvert-gui/main.go       5│    3 - const env = "SUBVERT_GUI=1 subvert-gui
 | Key                          | Effect                                     |
 | ---------------------------- | ------------------------------------------ |
 | Tab, Shift-Tab               | next and previous field, or the options    |
-| the letter shown, in Options | switches that option of `subvert` on or off     |
-| Up, Down                     | select a file                              |
+| the letter shown, in Options | switches that option on or off             |
+| Up, Down                     | select a file, or in Folder a folder       |
 | Page Up, Page Down           | scroll the preview                         |
 | Shift-Left, Shift-Right      | scroll it sideways                         |
 | Enter                        | replace, after a `y`; goes to a new Folder |
 | Ctrl-R                       | look again                                 |
 | Esc, Ctrl-C                  | quit                                       |
+
+### Another folder
+
+While Folder has the focus, the list shows folders instead of files. Pick one
+with Up and Down, or type parts of its path as in fzf: `tui` or `cl/tu` finds
+`cli/src/tui`. Enter goes there, and Tab goes on to the next field as well.
+Backspace after the current folder goes one up, and Ctrl-U makes room for a
+path from the start.
+
+What git ignores is not among them, and hidden folders only are if you type
+the dot. Every other folder works too if you type its path in full.
 
 A file that changed since it was shown is left alone and reported. `-X`,
 `-c` and `-n` do not go with `--tui`. Patterns with a slash start from the
@@ -193,8 +204,9 @@ current directory as usual, or from Folder if that is somewhere else.
 ![A folder, what to replace, the files it would change and the lines in
 one of them](https://raw.githubusercontent.com/slaxor/subvert/master/assets/subvert-gui.png)
 
-- As long as Old is empty the list shows the folder: click through it, or
-  type a path under Folder and press Return.
+- As long as Old is empty the list shows the folder: click through it. While
+  you are in Folder it shows folders to pick from in any case, and typing
+  parts of a path works as described above.
 - Type something under Old and the list shows every file and folder that
   would change, with the number of replacements and the new name.
 - Click one to see its full path, and its lines before and after. In the

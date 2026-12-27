@@ -12,6 +12,8 @@ testing = ["dep:tempfile"]
 
 [dependencies]
 dunce = "1.0.5"
+ignore = "0.4.35"
+nucleo-matcher = "0.3.1"
 subvert.workspace = true
 tempfile = { version = "3.27.0", optional = true }
 

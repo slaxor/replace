@@ -1,6 +1,5 @@
 //! Drawing the window.
 
-use subvert_review::State;
 use subvert_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, WHOLE_WORDS, regex_help};
 use subvert_review::label::Label;
 use subvert_review::plan::Item;
@@ -12,7 +11,7 @@ use wimp::furniture::{self, Furniture, draw_tick, slider};
 use wimp::icons;
 use wimp::palette::{ARMY_GREEN, BLACK, DARK_BLUE, GREY1, GREY3, GREY4, GREY5, RED, WHITE};
 
-use super::{Bar, Window};
+use super::{Bar, List, Window};
 use crate::layout::{PAD, Places, REPLACE, help, row_height};
 
 const ICON: i32 = 16;
@@ -99,14 +98,20 @@ impl Window {
     fn paint_list(&self, canvas: &mut Canvas, places: &Places) {
         let pane = places.list;
         canvas.fill(pane, WHITE);
-        for (row, r) in self.visible_rows(pane, self.list.offset, self.rows()) {
-            let chosen = self.review.selected() == Some(row);
+        for (row, r) in self.visible_rows(pane, self.list_scroll.offset, self.rows()) {
+            let chosen = self.selected() == Some(row);
             if chosen {
                 canvas.fill(r, DARK_BLUE);
             }
-            match self.review.state() {
-                State::Idle => self.paint_entry(canvas, r, row, chosen),
-                _ => self.paint_item(canvas, r, &self.review.items()[row], chosen),
+            match self.list() {
+                List::Folders => {
+                    self.paint_entry(canvas, r, &self.picker.names()[row], true, chosen)
+                }
+                List::Listing => {
+                    let entry = &self.listing[row];
+                    self.paint_entry(canvas, r, &entry.name, entry.dir, chosen);
+                }
+                List::Items => self.paint_item(canvas, r, &self.review.items()[row], chosen),
             }
         }
         canvas.fill(Rect::new(pane.x, pane.y, pane.w, 1), BLACK);
@@ -122,11 +127,10 @@ impl Window {
         canvas.bevel(slider, WHITE, GREY4);
     }
 
-    fn paint_entry(&self, canvas: &mut Canvas, r: Rect, row: usize, chosen: bool) {
-        let entry = &self.listing[row];
+    fn paint_entry(&self, canvas: &mut Canvas, r: Rect, name: &str, dir: bool, chosen: bool) {
         let ink = if chosen { WHITE } else { BLACK };
-        self.paint_icon(canvas, r, &entry.name, entry.dir);
-        self.paint_text(canvas, after_icon(r), &entry.name, ink);
+        self.paint_icon(canvas, r, name, dir);
+        self.paint_text(canvas, after_icon(r), name, ink);
     }
 
     fn paint_item(&self, canvas: &mut Canvas, r: Rect, item: &Item, chosen: bool) {

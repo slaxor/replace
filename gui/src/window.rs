@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use subvert::walk::is_version_control;
+use subvert_review::folders::{PARENT, Picker};
 use subvert_review::form::{self, Choices, Field};
 use subvert_review::plan::Job;
 use subvert_review::preview::printable;
@@ -31,8 +32,16 @@ use crate::pane::Scroll;
 
 type Action = wimp::app::Action<Window>;
 
-/// The entry that leads to the parent folder.
-const PARENT: &str = "^";
+/// What the list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum List {
+    /// The folders to pick from, while Folder has the focus.
+    Folders,
+    /// What is in the folder, as long as there is nothing to replace.
+    Listing,
+    /// What would change.
+    Items,
+}
 
 /// The scroll bars.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,11 +62,11 @@ pub struct Window {
     focus: Field,
     choices: Choices,
 
-    /// What the list shows as long as there is nothing to replace.
+    picker: Picker,
     listing: Vec<Entry>,
     review: Review,
 
-    list: Scroll,
+    list_scroll: Scroll,
     down: Scroll,
     across: Scroll,
     /// The bar being dragged, and where its slider was taken hold of.
@@ -80,9 +89,10 @@ impl Window {
             fields: Default::default(),
             focus: Field::Old,
             choices: Choices::default(),
+            picker: Picker::default(),
             listing: Vec::new(),
             review: Review::new(wake),
-            list: Scroll::default(),
+            list_scroll: Scroll::default(),
             down: Scroll::default(),
             across: Scroll::default(),
             drag: None,
@@ -118,6 +128,7 @@ impl Window {
                 self.fields[Field::Folder as usize].set(&folder.to_string_lossy());
                 self.folder = folder;
                 self.listing = listing;
+                self.picker = Picker::default();
                 self.refresh();
             }
             Err(error) => self.review.message = Some(format!("{}: {error}", folder.display())),
@@ -128,15 +139,32 @@ impl Window {
     /// searches it if there is something to replace.
     fn refresh(&mut self) {
         self.review.start(self.job());
-        self.list = Scroll::default();
+        self.list_scroll = Scroll::default();
         self.scroll_back();
+    }
+
+    fn list(&self) -> List {
+        match self.review.state() {
+            _ if self.focus == Field::Folder => List::Folders,
+            State::Idle => List::Listing,
+            _ => List::Items,
+        }
     }
 
     /// The number of rows in the list.
     fn rows(&self) -> usize {
-        match self.review.state() {
-            State::Idle => self.listing.len(),
-            _ => self.review.items().len(),
+        match self.list() {
+            List::Folders => self.picker.names().len(),
+            List::Listing => self.listing.len(),
+            List::Items => self.review.items().len(),
+        }
+    }
+
+    /// The row selected in the list.
+    fn selected(&self) -> Option<usize> {
+        match self.list() {
+            List::Folders => self.picker.selected(),
+            _ => self.review.selected(),
         }
     }
 

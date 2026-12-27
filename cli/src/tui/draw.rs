@@ -1,5 +1,7 @@
 //! Drawing the screen, in the colours of the terminal.
 
+use std::ops::Range;
+
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
@@ -9,7 +11,7 @@ use subvert_review::form::{self, Field};
 use subvert_review::label::Label;
 use subvert_review::plan::Item;
 use subvert_review::preview::{Ink, Row, Side, printable};
-use subvert_review::text::wrap;
+use subvert_review::text::{shorten, wrap};
 
 use super::screen::{Focus, GITIGNORE, MATCHINGS, REGEX, RENAME, Screen, WHOLE_WORDS};
 
@@ -120,21 +122,25 @@ impl Screen {
         self.draw_preview(frame, preview);
     }
 
+    /// The files that would change, or the folders to pick from.
     fn draw_list(&mut self, frame: &mut Frame, area: Rect) {
         let height = usize::from(area.height);
-        let selected = self.review.selected();
+        let width = usize::from(area.width);
+        let selected = match self.is_picking() {
+            true => self.picker.selected(),
+            false => self.review.selected(),
+        };
         self.top = first_shown(self.top, selected.unwrap_or_default(), height);
-        let shown = self.review.items().iter().enumerate().skip(self.top);
-        let lines: Vec<Line> = shown
-            .take(height)
-            .map(|(row, item)| {
-                let line = self.item(item, usize::from(area.width));
-                match selected == Some(row) {
-                    true => line.reversed(),
-                    false => line,
-                }
-            })
-            .collect();
+        let shown = self.top..self.top + height;
+        let lines: Vec<Line> = match self.is_picking() {
+            true => visible(self.picker.names(), &shown, |name| folder(name, width)),
+            false => visible(self.review.items(), &shown, |item| self.item(item, width)),
+        };
+        let highlighted = |(line, row): (Line<'static>, usize)| match selected == Some(row) {
+            true => line.reversed(),
+            false => line,
+        };
+        let lines: Vec<Line> = lines.into_iter().zip(shown).map(highlighted).collect();
         frame.render_widget(Paragraph::new(lines), area);
     }
 
@@ -202,6 +208,23 @@ impl Screen {
     }
 }
 
+/// Those of `all` in the rows `shown`, as lines.
+fn visible<T>(
+    all: &[T],
+    shown: &Range<usize>,
+    line: impl Fn(&T) -> Line<'static>,
+) -> Vec<Line<'static>> {
+    all.iter()
+        .skip(shown.start)
+        .take(shown.len())
+        .map(line)
+        .collect()
+}
+
+fn folder(name: &str, width: usize) -> Line<'static> {
+    Line::from(shorten(&printable(name), width)).blue()
+}
+
 /// What to do where the focus is.
 fn purpose(focus: Focus, regex: bool) -> &'static str {
     let Focus::Field(field) = focus else {
@@ -211,7 +234,7 @@ fn purpose(focus: Focus, regex: bool) -> &'static str {
         return help;
     }
     match field {
-        Field::Folder => "Another folder: type it, then Enter",
+        Field::Folder => "↑↓ or type parts of a path, Enter goes there; Backspace: one folder up",
         Field::Old => "The text to replace",
         Field::New => "What to put in its place",
         Field::Exclude => "Files not to touch, as for -x: *.lock, vendor/, /docs, a\\,b",

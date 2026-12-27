@@ -11,7 +11,7 @@ pub const PAD: i32 = 6;
 /// What a field is for.
 pub fn help(field: Field) -> &'static str {
     match field {
-        Field::Folder => "Type a folder and press Return, or click through the list",
+        Field::Folder => "Click a folder in the list, or type parts of its path and press Return",
         Field::Old => "The text to replace; leave it empty to look around",
         Field::New => "What to put in its place",
         Field::Exclude => {
