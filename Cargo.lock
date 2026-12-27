@@ -2372,6 +2372,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "riscwimp"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ecdadf577ba9db3555691f4cd5e0c888469f00b27cc623cae70a34dc9294ab1"
+dependencies = [
+ "aes-gcm",
+ "arboard",
+ "base64",
+ "hmac",
+ "js-sys",
+ "rustls",
+ "sha2",
+ "softbuffer",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "winit",
+]
+
+[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2760,10 +2782,10 @@ dependencies = [
 name = "subvert-gui"
 version = "3.1.0"
 dependencies = [
+ "riscwimp",
  "subvert",
  "subvert-review",
  "tempfile",
- "wimp",
 ]
 
 [[package]]
@@ -3312,27 +3334,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
-]
-
-[[package]]
-name = "wimp"
-version = "1.0.1"
-source = "git+https://github.com/slaxor/wimp#2b23c73557d7dcd7b2fbafe0b3cd6d1f550e6aa8"
-dependencies = [
- "aes-gcm",
- "arboard",
- "base64",
- "hmac",
- "js-sys",
- "rustls",
- "sha2",
- "softbuffer",
- "ureq",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "winit",
 ]
 
 [[package]]
