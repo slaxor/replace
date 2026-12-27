@@ -20,7 +20,11 @@ dry run: 5 replacements in 1 file
 nix profile install github:slaxor/subvert       # subvert, with man page
 nix profile install github:slaxor/subvert#gui   # subvert-gui, on Linux
 cargo install subvert-cli                       # subvert
+cargo install subvert-gui                       # subvert-gui
 ```
+
+On NixOS, `cargo install subvert-gui` builds a program that does not find
+Wayland's and X11's libraries when it starts; the flake's does.
 
 The [releases](https://github.com/slaxor/subvert/releases) have
 
@@ -310,9 +314,8 @@ there, and on GitHub's too if these are set under Actions:
 `just wimp` moves to the newest wimp, which has the release scripts too.
 The tag goes to GitHub with the release; `master` there is pushed by hand.
 
-After the push, `just release` sends the crates to crates.io, all but
-`subvert-gui`, which needs wimp from git. That takes a `cargo login` once.
-If only that step failed, `just publish` repeats it.
+After the push, `just release` sends the crates to crates.io. That takes a
+`cargo login` once. If only that step failed, `just publish` repeats it.
 
 ## License
 

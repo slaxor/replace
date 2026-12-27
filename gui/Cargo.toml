@@ -1,12 +1,13 @@
 [package]
 name = "subvert-gui"
+description = "Search and replace in a folder that keeps naming styles, with a preview, in a window"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 homepage.workspace = true
-publish = false
+readme.workspace = true
 
 [[bin]]
 name = "subvert-gui"

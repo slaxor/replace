@@ -58,16 +58,15 @@ release version='patch': ci && publish
     cargo publish --dry-run --no-verify
     bash "$(just wimp-dir)/scripts/version.sh" release {{version}}
 
-# Sends the crates to crates.io, all but subvert-gui.
+# Sends the crates to crates.io.
 publish:
     cargo publish
 
-# Moves wimp, the toolkit and the release scripts, to its newest commit.
+# Moves wimp, the toolkit and the release scripts, to its newest release.
 wimp:
-    cargo update --package wimp
-    bash "$(just wimp-dir)/scripts/version.sh" hashes
+    cargo update --package riscwimp
 
-# wimp's checkout, where the release scripts are.
+# Where Cargo keeps wimp, and with it the release scripts.
 [private]
 wimp-dir:
-    @cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name == "wimp") | .manifest_path | rtrimstr("/Cargo.toml")'
+    @cargo metadata --format-version 1 --locked | jq -r '.packages[] | select(.name == "riscwimp") | .manifest_path | rtrimstr("/Cargo.toml")'

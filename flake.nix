@@ -35,10 +35,7 @@
           {
             version = cargoToml.workspace.package.version;
             src = ./.;
-            cargoLock = {
-              lockFile = ./Cargo.lock;
-              outputHashes = builtins.fromJSON (builtins.readFile ./outputHashes.json);
-            };
+            cargoLock.lockFile = ./Cargo.lock;
             cargoBuildFlags = [ "--package=${member}" ];
             cargoTestFlags = [ "--package=${member}" ];
           }

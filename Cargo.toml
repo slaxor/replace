@@ -5,7 +5,7 @@ resolver = "2"
 [workspace.dependencies]
 subvert = { path = "lib", version = "3.1.0" }
 subvert-review = { path = "review", version = "3.1.0" }
-wimp = { git = "https://github.com/slaxor/wimp" }
+wimp = { package = "riscwimp", version = "1.0.1" }
 
 [workspace.package]
 version = "3.1.0"
