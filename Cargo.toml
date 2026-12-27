@@ -3,12 +3,12 @@ members = ["lib", "review", "cli", "gui"]
 resolver = "2"
 
 [workspace.dependencies]
-subvert = { path = "lib", version = "3.1.1" }
-subvert-review = { path = "review", version = "3.1.1" }
+subvert = { path = "lib", version = "3.1.2" }
+subvert-review = { path = "review", version = "3.1.2" }
 wimp = { package = "riscwimp", version = "1.0.1" }
 
 [workspace.package]
-version = "3.1.1"
+version = "3.1.2"
 edition = "2024"
 rust-version = "1.90"
 license = "GPL-3.0-only"

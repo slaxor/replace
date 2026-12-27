@@ -2763,7 +2763,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "subvert"
-version = "3.1.1"
+version = "3.1.2"
 dependencies = [
  "criterion",
  "fancy-regex",
@@ -2775,7 +2775,7 @@ dependencies = [
 
 [[package]]
 name = "subvert-cli"
-version = "3.1.1"
+version = "3.1.2"
 dependencies = [
  "anstream",
  "anstyle",
@@ -2790,7 +2790,7 @@ dependencies = [
 
 [[package]]
 name = "subvert-gui"
-version = "3.1.1"
+version = "3.1.2"
 dependencies = [
  "riscwimp",
  "subvert",
@@ -2800,7 +2800,7 @@ dependencies = [
 
 [[package]]
 name = "subvert-review"
-version = "3.1.1"
+version = "3.1.2"
 dependencies = [
  "dunce",
  "ignore",
