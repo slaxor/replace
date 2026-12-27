@@ -154,6 +154,10 @@ timeout 10 subvert -E -- "${old}" "${new}" "${folder}"
   folder: they could swap a file for a link to one outside.
 
 ## Full screen
+![
+  The tui appearance in nvim of a folder, whith the matches and 
+  replacements, the files it would change and the lines in the preview
+](assets/subvert-tui-in-nvim.png)
 
 `subvert --tui [OLD] [NEW] [FOLDER]` shows a form with what the command line
 says filled in, every file and folder that would change, and the lines of
@@ -201,9 +205,7 @@ current directory as usual, or from Folder if that is somewhere else.
 
 `subvert-gui [folder]` does the same with a preview, on Linux and Windows:
 
-![A folder, what to replace, the files it would change and the lines in
-one of them](https://raw.githubusercontent.com/slaxor/subvert/master/assets/subvert-gui.png)
-
+![The gui version](assets/subvert-gui.png)
 - As long as Old is empty the list shows the folder: click through it. While
   you are in Folder it shows folders to pick from in any case, and typing
   parts of a path works as described above.
