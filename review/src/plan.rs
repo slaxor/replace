@@ -28,7 +28,11 @@ impl Job {
             true => Replacer::with_regex,
             false => Replacer::new,
         };
-        new(&self.old, &self.new, self.choices.matching, &self.except)
+        let replacer = new(&self.old, &self.new, self.choices.matching, &self.except)?;
+        match self.choices.whole_words {
+            true => replacer.whole_words(),
+            false => Ok(replacer),
+        }
     }
 
     pub fn filter(&self) -> Filter {

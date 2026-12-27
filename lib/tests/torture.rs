@@ -97,6 +97,24 @@ proptest! {
 
     #[test]
     #[ignore = "see just torture"]
+    fn whole_words_are_what_lies_between_other_characters(
+        old in "[ab_é]{1,3}",
+        text in repetitive(),
+        as_regex in any::<bool>(),
+    ) {
+        let new = if as_regex { regex } else { replacer };
+        let whole = new(&old, "x", Matching::Exact).whole_words().expect("a pattern");
+        let is_other = |c: char| !c.is_alphanumeric() && c != '_';
+        let words = text.split_inclusive(is_other).map(|part| {
+            let word = part.trim_end_matches(is_other);
+            let rest = &part[word.len()..];
+            format!("{}{rest}", if word == old { "x" } else { word })
+        });
+        prop_assert_eq!(replace(&whole, &text), words.collect::<String>());
+    }
+
+    #[test]
+    #[ignore = "see just torture"]
     fn an_escaped_regex_is_plain_text(
         old in r"[aA.*+?(){}\[\]\\^$|]{1,4}",
         new in r"[a1\\]{0,4}",
@@ -119,10 +137,13 @@ proptest! {
         matching in select(&MATCHINGS[..]),
         text in proptest::collection::vec(select(&b"aAb_- \n\r\xc3\xa9\xff"[..]), 0..60),
     ) {
-        let edits = regex(old, "x", matching).edits(&text).expect("edits");
-        assert_in_order(&text, &edits);
-        apply(&text, &edits);
-        preview::changes(&text, &edits);
+        let whole = regex(old, "x", matching).whole_words().expect("a pattern");
+        for replacer in [regex(old, "x", matching), whole] {
+            let edits = replacer.edits(&text).expect("edits");
+            assert_in_order(&text, &edits);
+            apply(&text, &edits);
+            preview::changes(&text, &edits);
+        }
     }
 
     #[test]
@@ -190,7 +211,11 @@ fn time_grows_with_the_text_only() {
     let styles = replacer("get_user", "load_all", Matching::Subvert);
     let except = ["get_user(".to_owned()];
     let excepting = Replacer::new("get_user", "x", Matching::Exact, &except).expect("a pattern");
+    let whole = replacer("get_user", "load_all", Matching::Subvert)
+        .whole_words()
+        .expect("a pattern");
     let cases = [
+        ("whole words", &whole, lines),
         ("lines", &styles, lines),
         ("one line", &styles, one_line),
         ("no match", &styles, no_match),

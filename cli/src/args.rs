@@ -62,6 +62,10 @@ pub struct Args {
     #[arg(short = 'S', long, group = "matching")]
     pub smart_case: bool,
 
+    /// Only whole words; with -s also those within a name, as foo in fooBar
+    #[arg(short, long)]
+    pub whole_words: bool,
+
     /// OLD is a regular expression, and \1 in NEW what its first group matched
     #[arg(short = 'E', long)]
     pub regex: bool,
@@ -118,7 +122,11 @@ impl Args {
             true => Replacer::with_regex,
             false => Replacer::new,
         };
-        new(&self.old, &self.new, self.matching(), &self.except)
+        let replacer = new(&self.old, &self.new, self.matching(), &self.except)?;
+        match self.whole_words {
+            true => replacer.whole_words(),
+            false => Ok(replacer),
+        }
     }
 
     pub fn filter(&self) -> Filter {

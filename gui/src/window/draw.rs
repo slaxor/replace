@@ -1,7 +1,7 @@
 //! Drawing the window.
 
 use subvert_review::State;
-use subvert_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, regex_help};
+use subvert_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, WHOLE_WORDS, regex_help};
 use subvert_review::label::Label;
 use subvert_review::plan::Item;
 use subvert_review::preview::{Ink, Side};
@@ -64,6 +64,7 @@ impl Window {
             });
         }
         let ticks = [
+            (places.whole_words, WHOLE_WORDS, self.choices.whole_words),
             (places.regex, REGEX, self.choices.regex),
             (places.rename, RENAME, self.choices.rename),
             (places.gitignore, GITIGNORE, self.choices.gitignore),

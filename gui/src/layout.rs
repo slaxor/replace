@@ -1,6 +1,6 @@
 //! What the window holds and where it is.
 
-use subvert_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME};
+use subvert_review::form::{Field, GITIGNORE, MATCHINGS, REGEX, RENAME, WHOLE_WORDS};
 use wimp::button;
 use wimp::canvas::Rect;
 use wimp::font::Font;
@@ -28,6 +28,7 @@ pub const REPLACE: &str = "Replace";
 pub struct Places {
     pub fields: [Rect; 5],
     pub matchings: [Rect; 4],
+    pub whole_words: Rect,
     pub regex: Rect,
     pub rename: Rect,
     pub gitignore: Rect,
@@ -53,8 +54,8 @@ impl Places {
         let panes_y = row(5);
         let panes_h = (work.bottom() - status_h - panes_y).max(2 * TOOL);
         let list_w = work.w * 2 / 5;
-        let [regex, rename, gitignore] =
-            in_a_row([REGEX, RENAME, GITIGNORE], work.x + PAD, row(4), font);
+        let ticks = [WHOLE_WORDS, REGEX, RENAME, GITIGNORE];
+        let [whole_words, regex, rename, gitignore] = in_a_row(ticks, work.x + PAD, row(4), font);
         Places {
             fields: [
                 field(0, 0, work.w),
@@ -69,6 +70,7 @@ impl Places {
                 row(3),
                 font,
             ),
+            whole_words,
             regex,
             rename,
             gitignore,
@@ -121,6 +123,7 @@ mod tests {
             let work = Rect::new(1, 22, w, h);
             let p = Places::new(work, &Font::spleen());
             let mut all = vec![
+                p.whole_words,
                 p.regex,
                 p.rename,
                 p.gitignore,

@@ -5,10 +5,8 @@ use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use fancy_regex::Regex;
-
 use crate::files;
-use crate::pattern;
+use crate::pattern::{self, Pattern, Words};
 use crate::template::Template;
 use crate::variants::{Variants, in_style_of, variants};
 
@@ -36,7 +34,7 @@ pub struct Edit {
 /// Replaces one text with another.
 #[derive(Debug)]
 pub struct Replacer {
-    pattern: Regex,
+    pattern: Pattern,
     new: New,
     exceptions: Vec<String>,
 }
@@ -76,7 +74,7 @@ impl Replacer {
             Matching::Exact | Matching::Subvert => false,
         };
         Ok(Replacer {
-            pattern: pattern::compile(&pattern, ignore_case)?,
+            pattern: Pattern::new(&pattern, ignore_case)?,
             new,
             exceptions: exceptions.to_vec(),
         })
@@ -100,10 +98,10 @@ impl Replacer {
     ) -> io::Result<Replacer> {
         let template = Template::parse(new);
         let pattern = match matching {
-            Matching::Exact => pattern::compile(old, false)?,
-            Matching::IgnoreCase => pattern::compile(old, true)?,
-            Matching::SmartCase => pattern::compile(old, !pattern::has_capital(old))?,
-            Matching::Subvert => pattern::compile(&pattern::in_every_style(old), true)?,
+            Matching::Exact => Pattern::new(old, false)?,
+            Matching::IgnoreCase => Pattern::new(old, true)?,
+            Matching::SmartCase => Pattern::new(old, !pattern::has_capital(old))?,
+            Matching::Subvert => Pattern::new(&pattern::in_every_style(old), true)?,
         };
         check_groups(&template, &pattern, matching)?;
         let new = match matching {
@@ -115,6 +113,20 @@ impl Replacer {
             new,
             exceptions: exceptions.to_vec(),
         })
+    }
+
+    /// The same, but only for whole words, as with `grep -w`: `cat` is one
+    /// in `my cat` and `cat-flap`, not in `cats` or `my_cat`.
+    ///
+    /// With [`Matching::Subvert`] a word in a name is one too: then `cat`
+    /// also matches in `my_cat`, `catFlap` and `CAT_FLAP`.
+    pub fn whole_words(self) -> io::Result<Replacer> {
+        let words = match self.new {
+            New::Variant(_) | New::Styled(_) => Words::WholeInNames,
+            New::Text(_) | New::Template(_) => Words::Whole,
+        };
+        let pattern = self.pattern.only(words)?;
+        Ok(Replacer { pattern, ..self })
     }
 
     /// Every replacement to make in `text`, in order. Fails if a regular
@@ -139,26 +151,23 @@ impl Replacer {
         text: &[u8],
         new: impl Fn(&Range<usize>) -> String,
     ) -> io::Result<Vec<Edit>> {
-        let matches = self.pattern.find_iter(text);
-        matches
-            .map(|found| {
-                let range = found.map_err(pattern::error)?.range();
-                let with = new(&range);
-                Ok(Edit { range, with })
-            })
-            .collect()
+        let edit = |range| Edit {
+            with: new(&range),
+            range,
+        };
+        let found = self.pattern.find_all(text)?;
+        Ok(found.into_iter().map(edit).collect())
     }
 
-    /// An edit for each match, with its groups in `template`. Finding the
-    /// groups takes longer than finding only the match.
+    /// An edit for each match, with its groups in `template`.
     fn expand_each(&self, text: &[u8], template: &Template) -> io::Result<Vec<Edit>> {
-        let matches = self.pattern.captures_iter(text);
+        let matches = self.pattern.captures_all(text)?;
         matches
+            .iter()
             .map(|found| {
-                let found = found.map_err(pattern::error)?;
                 let group = |number| found.get(number).map_or(&b""[..], |group| group.as_bytes());
                 let with = String::from_utf8(template.expand(group)).map_err(io::Error::other)?;
-                let range = found.get(0).map(|whole| whole.range()).unwrap_or_default();
+                let range = pattern::whole_match(found);
                 Ok(Edit { range, with })
             })
             .collect()
@@ -207,8 +216,8 @@ fn spelled(variants: &Variants, text: &[u8], range: &Range<usize>) -> String {
 }
 
 /// Whether `template` only refers to what there is.
-fn check_groups(template: &Template, pattern: &Regex, matching: Matching) -> io::Result<()> {
-    let groups = pattern.captures_len() - 1;
+fn check_groups(template: &Template, pattern: &Pattern, matching: Matching) -> io::Result<()> {
+    let groups = pattern.groups();
     let problem = match template.highest_group() {
         Some(_) if matching == Matching::Subvert => {
             "NEW cannot have groups like \\1 if it is to follow the naming style".to_owned()
@@ -470,6 +479,78 @@ mod tests {
                 want,
                 "{old}"
             );
+        }
+    }
+
+    #[test]
+    fn whole_words_only() {
+        use Matching::*;
+        type New = fn(&str, &str, Matching, &[String]) -> io::Result<Replacer>;
+        let (plain, regex): (New, New) = (Replacer::new, Replacer::with_regex);
+        let cases = [
+            (
+                plain,
+                Exact,
+                "cat",
+                "cat cats bobcat my_cat cat-flap (cat)",
+                "X cats bobcat my_cat X-flap (X)",
+            ),
+            (plain, IgnoreCase, "cat", "Cat Cats CAT", "X Cats X"),
+            (plain, Exact, "a-a", "ba-a-a a-a-a", "ba-X X-a"),
+            (plain, Exact, "größe", "größe größen", "X größen"),
+            (plain, Exact, "$x", "$x $xs a$x", "X $xs a$x"),
+            (
+                plain,
+                Subvert,
+                "cat",
+                "cat cats concatenate",
+                "x cats concatenate",
+            ),
+            (
+                plain,
+                Subvert,
+                "cat",
+                "my_cat cat-flap CAT_ID",
+                "my_x x-flap X_ID",
+            ),
+            (
+                plain,
+                Subvert,
+                "cat",
+                "myCat catFlap HTTPCat CATFlap",
+                "myX xFlap HTTPX XFlap",
+            ),
+            (
+                plain,
+                Subvert,
+                "cat",
+                "Cats myCats CATS catflap",
+                "Cats myCats CATS catflap",
+            ),
+            (
+                plain,
+                Subvert,
+                "foo_bar",
+                "FooBar FooBars myFooBarId xfoo_bar",
+                "X FooBars myXId xfoo_bar",
+            ),
+            (regex, Exact, "c.t", "cat cot cats", "X X cats"),
+            (regex, Exact, "ca|cat", "cat", "X"),
+            (regex, Exact, r"\w*", "né a", "X X"),
+            (
+                regex,
+                Subvert,
+                "c[ao]t",
+                "my_cat myCot cots",
+                "my_x myX cots",
+            ),
+        ];
+        for (new, matching, old, text, want) in cases {
+            let typed = if matching == Subvert { "x" } else { "X" };
+            let replacer = new(old, typed, matching, &[]).and_then(Replacer::whole_words);
+            let edits = replacer.and_then(|replacer| replacer.edits(text.as_bytes()));
+            let got = apply(text.as_bytes(), &edits.expect("edits"));
+            assert_eq!(String::from_utf8_lossy(&got), want, "{matching:?} {old}");
         }
     }
 

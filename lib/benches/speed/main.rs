@@ -62,11 +62,22 @@ fn finding(c: &mut Criterion) {
             regex(r"(\w)\1", "<\\1>", Matching::Exact),
         ),
     ];
+    let whole = |replacer: Replacer| replacer.whole_words().expect("a pattern");
+    let cases = cases.into_iter().chain([
+        (
+            "whole words",
+            whole(plain("get_user", "load", Matching::Exact)),
+        ),
+        (
+            "whole words styles",
+            whole(plain("get_user", "load", Matching::Subvert)),
+        ),
+    ]);
     let text = text(MEGABYTE);
     let mut group = c.benchmark_group("find");
     group.throughput(Throughput::Bytes(text.len() as u64));
-    for (name, replacer) in &cases {
-        group.bench_function(*name, |b| b.iter(|| replacer.edits(black_box(&text))));
+    for (name, replacer) in cases {
+        group.bench_function(name, |b| b.iter(|| replacer.edits(black_box(&text))));
     }
     group.finish();
 }

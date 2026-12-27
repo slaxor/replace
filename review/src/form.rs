@@ -58,14 +58,16 @@ pub const MATCHINGS: [(Matching, &str); 4] = [
     (Matching::IgnoreCase, "Any case"),
     (Matching::SmartCase, "Smart case"),
 ];
+pub const WHOLE_WORDS: &str = "Whole words";
 pub const REGEX: &str = "Regex";
-pub const RENAME: &str = "Rename files and folders too";
-pub const GITIGNORE: &str = "Leave out what git ignores";
+pub const RENAME: &str = "Rename files too";
+pub const GITIGNORE: &str = "Skip what git ignores";
 
 /// What is chosen rather than typed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Choices {
     pub matching: Matching,
+    pub whole_words: bool,
     /// The old text is a regular expression.
     pub regex: bool,
     /// Replace in the names of files and folders too.

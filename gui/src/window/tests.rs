@@ -174,6 +174,20 @@ fn from_a_name_to_replaced_files() {
 }
 
 #[test]
+fn whole_words_is_a_tick() {
+    let dir = folder(&[("a.txt", "foo foos")]);
+    let mut window = window(&dir);
+    fill_in(&mut window, Field::Old, "foo");
+    let whole_words = window.places().whole_words;
+    for want in ["2 replacements", "1 replacement", "2 replacements"] {
+        window.review.wait();
+        let status = window.review.status();
+        assert!(status.starts_with(&format!("{want} in")), "{status}");
+        click(&mut window, whole_words);
+    }
+}
+
+#[test]
 fn nothing_happens_without_a_yes() {
     let dir = folder(&[("a.txt", "foo")]);
     let mut window = window(&dir);

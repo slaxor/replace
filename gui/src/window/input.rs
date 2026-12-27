@@ -186,6 +186,8 @@ impl Window {
             self.fields[field as usize].click(x, places.fields[field as usize], &self.font);
         } else if let Some(i) = places.matchings.iter().position(hit) {
             self.choose(|window| window.choices.matching = MATCHINGS[i].0);
+        } else if hit(&places.whole_words) {
+            self.choose(|window| window.choices.whole_words = !window.choices.whole_words);
         } else if hit(&places.regex) {
             self.choose(|window| window.choices.regex = !window.choices.regex);
         } else if hit(&places.rename) {

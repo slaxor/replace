@@ -22,6 +22,7 @@ pub const MATCHINGS: [(char, Matching); 3] = [
     ('i', Matching::IgnoreCase),
     ('S', Matching::SmartCase),
 ];
+pub const WHOLE_WORDS: char = 'w';
 pub const REGEX: char = 'E';
 pub const RENAME: char = 'm';
 pub const GITIGNORE: char = 'g';
@@ -99,6 +100,7 @@ impl Screen {
             focus: Focus::Field(first_to_fill_in(args)),
             choices: Choices {
                 matching: args.matching(),
+                whole_words: args.whole_words,
                 regex: args.regex,
                 rename: args.rename,
                 gitignore: args.gitignore,
@@ -192,6 +194,7 @@ impl Screen {
         self.change(|screen| {
             let choices = &mut screen.choices;
             match option {
+                WHOLE_WORDS => choices.whole_words = !choices.whole_words,
                 REGEX => choices.regex = !choices.regex,
                 RENAME => choices.rename = !choices.rename,
                 GITIGNORE => choices.gitignore = !choices.gitignore,

@@ -39,6 +39,7 @@ directory and `-` filters standard input, as in `:%!subvert -s foo bar -`.
 | `-s`, `--subvert`         | every naming style, each replaced in its own    |
 | `-i`, `--ignore-case`     | ignore case                                     |
 | `-S`, `--smart-case`      | ignore case unless OLD contains a capital       |
+| `-w`, `--whole-words`     | not inside longer words, see below              |
 | `-E`, `--regex`           | OLD is a regular expression, see below          |
 | `-m`, `--rename`          | names of files and directories too              |
 | `-c`, `--confirm`         | ask before each change                          |
@@ -50,6 +51,21 @@ directory and `-` filters standard input, as in `:%!subvert -s foo bar -`.
 | `-e`, `--except TEXT`     | leave this text alone, exactly as given         |
 
 `-x`, `-X` and `-e` can be given several times. `subvert --help` has examples.
+
+### Whole words
+
+With `-w`, OLD has to be a whole word, as with `grep -w`. With `-s` as well,
+the words that a name consists of count too, like the `v` flag of
+vim-abolish:
+
+| Text                           | `-w cat dog`                   | `-sw cat dog`                  |
+| ------------------------------ | ------------------------------ | ------------------------------ |
+| `cat cats concatenate`         | `dog cats concatenate`         | `dog cats concatenate`         |
+| `cat-flap my_cat myCat CAT_ID` | `dog-flap my_cat myCat CAT_ID` | `dog-flap my_dog myDog DOG_ID` |
+
+For a word in any style that is not part of a name with `_` or a capital,
+use a regular expression: `subvert -Es '\<cat\>' dog` leaves `my_cat` and
+`myCat` alone.
 
 ### Regular expressions
 
@@ -144,7 +160,7 @@ Folder    /home/me/src/project
 Old       SubvertGui                     New       FancyWindow
 Leave out vendor/                        Keep
 Options   [x] s All naming styles  [ ] i Any case  [ ] S Smart case  [ ] E Regex
-          [x] m Rename files and folders too  [ ] g Leave out what git ignores
+          [ ] w Whole words  [x] m Rename files too  [ ] g Skip what git ignores
 ────────────────────────────────────────────────────────────────────────────────
 cmd/subvert-gui → fancy-window │/home/me/src/project/cmd/subvert-gui/main.go
 cmd/subvert-gui/main.go       5│    3 - const env = "SUBVERT_GUI=1 subvert-gui"
@@ -238,6 +254,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `subvert`        | Library                                               |
 | ---------------- | ----------------------------------------------------- |
 | `-s`, `-i`, `-S` | `Matching`                                            |
+| `-w`             | `Replacer::whole_words`                               |
 | `-E`             | `Replacer::with_regex`                                |
 | `-e`             | the last argument of `Replacer::new` and `with_regex` |
 | `-g`, `-x`, `-X` | `walk::Filter`                                        |

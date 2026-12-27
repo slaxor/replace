@@ -80,7 +80,7 @@ fn changes_the_files_it_should() {
     let text = "foo_bar/foo-bar.txt";
     let logo = "foo_bar/logo.bin";
     let out = "target/out.txt";
-    let cases: [Case; 11] = [
+    let cases: [Case; 12] = [
         (
             &["foo_bar", "baz"],
             "",
@@ -126,6 +126,15 @@ fn changes_the_files_it_should() {
             &["FooBar", "Baz", "./foo_bar", "notes.md"],
             "",
             changed(&[(text, text, "foo-bar Baz")]),
+        ),
+        (
+            &["-sw", "foo", "x"],
+            "",
+            changed(&[
+                (text, text, "x-bar XBar"),
+                ("notes.md", "notes.md", "X Bar, x_bar, X_BAR\n"),
+                (out, out, "x_bar"),
+            ]),
         ),
         (&["-smn", "FooBar", "BarFoo"], "", changed(&[])),
         (

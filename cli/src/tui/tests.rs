@@ -195,6 +195,30 @@ fn a_regex_with_groups() {
 }
 
 #[test]
+fn every_switch_fits_and_works() {
+    let dir = folder(&[("a.txt", "foo foos")]);
+    let mut screen = screen(dir.path(), &["foo", "bar"]);
+    while screen.focus != Focus::Switches {
+        press_key(&mut screen, KeyCode::Tab);
+    }
+    let cases = [
+        ('w', "[x] w Whole words"),
+        ('E', "[x] E Regex"),
+        ('m', "[x] m Rename files too"),
+        ('g', "[x] g Skip what git ignores"),
+    ];
+    for (option, want) in cases {
+        press_key(&mut screen, KeyCode::Char(option));
+        let rows = drawn(&mut screen, 80, 24);
+        let found = rows.iter().any(|row| row.contains(want));
+        assert!(found, "{want:?} in\n{}", rows.join("\n"));
+    }
+    screen.review.wait();
+    let status = "1 replacement in 1 file, 2 looked at";
+    assert_eq!(screen.review.status(), status);
+}
+
+#[test]
 fn typing_a_folder() {
     let dir = folder(&[("sub/a.txt", "foo"), ("b.txt", "foo")]);
     let mut screen = screen(dir.path(), &["foo", "bar"]);
@@ -222,7 +246,7 @@ fn shows_the_form_the_files_and_the_lines() {
         "New       bar",
         "[ ] s All naming styles",
         "[ ] E Regex",
-        "[x] m Rename files and folders too",
+        "[x] m Rename files too",
         "a.txt                         1│",
         "foo.txt → bar.txt",
         "    2 - foo",

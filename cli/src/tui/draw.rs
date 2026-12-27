@@ -11,7 +11,7 @@ use subvert_review::plan::Item;
 use subvert_review::preview::{Ink, Row, Side, printable};
 use subvert_review::text::wrap;
 
-use super::screen::{Focus, GITIGNORE, MATCHINGS, REGEX, RENAME, Screen};
+use super::screen::{Focus, GITIGNORE, MATCHINGS, REGEX, RENAME, Screen, WHOLE_WORDS};
 
 /// The width of the names of the fields.
 const NAMES: u16 = 10;
@@ -91,6 +91,12 @@ impl Screen {
         }
         first.extend(switch(REGEX, form::REGEX, self.choices.regex, focused));
         let mut second = vec![Span::raw(" ".repeat(usize::from(NAMES)))];
+        second.extend(switch(
+            WHOLE_WORDS,
+            form::WHOLE_WORDS,
+            self.choices.whole_words,
+            focused,
+        ));
         second.extend(switch(RENAME, form::RENAME, self.choices.rename, focused));
         second.extend(switch(
             GITIGNORE,
