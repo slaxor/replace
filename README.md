@@ -280,8 +280,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `-n`             | `preview::changes`, `files::Rehearsal`                |
 | `-c`             | leave out of the edits what you do not want           |
 
-[`text.rs`](https://github.com/slaxor/subvert/blob/master/lib/examples/text.rs) and
-[`folder.rs`](https://github.com/slaxor/subvert/blob/master/lib/examples/folder.rs)
+[`text.rs`](lib/examples/text.rs) and
+[`folder.rs`](lib/examples/folder.rs)
 are complete programs. The second one does what `subvert -sgm -x '*.lock'`
 does, but only shows it unless you add `--write`:
 
@@ -333,5 +333,5 @@ After the push, `just release` sends the crates to crates.io. That takes a
 
 ## License
 
-GPLv3, see [LICENSE](https://github.com/slaxor/subvert/blob/master/LICENSE). `subvert-gui` contains the Spleen font,
-see [LICENSE.spleen](https://github.com/slaxor/subvert/blob/master/LICENSE.spleen).
+GPLv3, see [LICENSE](LICENSE). `subvert-gui` contains the Spleen font,
+see [LICENSE.spleen](LICENSE.spleen).
